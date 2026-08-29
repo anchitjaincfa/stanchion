@@ -15,7 +15,7 @@ import "./run-of-show.css";
 import type { WorkforceView } from "./fixture";
 import type { RunOfShowItem } from "./model";
 import { RUN_OF_SHOW_PHASE_LABEL } from "./model";
-import { findRunOfShowIssues, sortRunOfShow, summariseRunOfShow, varianceMinutes } from "./run-of-show";
+import { findRunOfShowIssues, sortRunOfShow, summariseRunOfShow, varianceMinutes } from "./runofshow-model";
 import { MetricValue } from "./metric";
 import { WorkforceNav } from "./nav";
 import { hourLabel } from "./time";
