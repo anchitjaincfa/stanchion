@@ -133,7 +133,12 @@ export async function rebuildProjections(tx: Tx, input: RebuildInput): Promise<R
   const station = buildStationContext(projected.state, CANONICAL_STATION);
 
   for (const audience of AUDIENCE_CLASSES) {
-    const payload = narrowFor(audience, { console: projected.console, station, evidence });
+    const payload = narrowFor(audience, {
+      console: projected.console,
+      station,
+      evidence,
+      broadcasts: projected.state.broadcasts,
+    });
     // The same guard the append path uses: a leak rolls the transaction back
     // rather than reaching a browser.
     if (audience === "client") assertClientSafe(payload);

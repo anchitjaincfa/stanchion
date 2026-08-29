@@ -68,6 +68,7 @@ export async function projectView(
     console: projected.console,
     station: station === null ? null : buildStationContext(projected.state, station),
     evidence: toEvidence(events),
+    broadcasts: projected.state.broadcasts,
   });
   return {
     projectorVersion: PROJECTOR_VERSION,

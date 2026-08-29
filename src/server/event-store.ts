@@ -495,6 +495,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
           console: projected.console,
           station,
           evidence,
+          broadcasts: projected.state.broadcasts,
         });
         // Redaction is server-side and it is checked here, not in React. A
         // projector change that leaks a restricted field rolls the whole
