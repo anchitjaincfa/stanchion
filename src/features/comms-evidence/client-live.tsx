@@ -11,15 +11,13 @@
  */
 import { useMemo } from "react";
 import { buildClientView, REDACTION_FAILURE_HEADLINE, redactionFailureDetail } from "./client-view";
-import { CLIENT_VIEW, projectionEndpoint } from "./endpoints";
 import { parseClientProjection } from "./read-model";
 import { DemoNav, LoadingOrError, MetricValue, Notice, Panel, SurfaceHeader } from "./shell";
-import { usePolledRaw } from "./use-projection";
+import { usePolledAudience } from "./use-projection";
 import "./client.css";
 
 export function ClientLiveView({ launchId }: { launchId: string }) {
-  const url = projectionEndpoint(launchId, "client", CLIENT_VIEW);
-  const { state } = usePolledRaw(url);
+  const { state } = usePolledAudience(launchId, "client");
 
   const parsed = useMemo(
     () => (state.kind === "ready" ? parseClientProjection(state.data) : null),

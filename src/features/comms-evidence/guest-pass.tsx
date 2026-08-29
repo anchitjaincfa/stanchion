@@ -16,12 +16,12 @@ import { buildPassView, NO_WAIT_RANGE_TEXT, positionBandLabel } from "./pass-vie
 import type { GuestPassProjection } from "../../contracts/projections";
 import { guestPassEndpoint } from "./endpoints";
 import { parseGuestPassProjection } from "./read-model";
-import { usePolledProjection } from "./use-projection";
+import { usePolledPublic } from "./use-projection";
 import "./pass.css";
 
 export function GuestPass({ code }: { code: string }) {
   const url = guestPassEndpoint(code);
-  const { state } = usePolledProjection<GuestPassProjection>(url, parseGuestPassProjection);
+  const { state } = usePolledPublic<GuestPassProjection>(url, parseGuestPassProjection);
 
   if (state.kind === "loading") {
     return (

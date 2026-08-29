@@ -9,9 +9,10 @@
  * replays identically.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { AudienceClass } from "../../kernel/ports/command-bus";
 import { DEFAULT_RETRY_AFTER_MS } from "../../kernel/ports/projection-reader";
 import type { Fetched } from "./data";
-import { readProjection, readRawProjection } from "./data";
+import { readAudienceView, readPublicProjection } from "./data";
 
 export type ViewState<T> =
   | { readonly kind: "loading" }
@@ -29,7 +30,7 @@ export interface Polled<T> {
 }
 
 function usePolled<T>(
-  url: string,
+  key: string,
   read: (signal: AbortSignal) => Promise<Fetched<T>>,
   intervalMs: number,
 ): Polled<T> {
@@ -60,7 +61,7 @@ function usePolled<T>(
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [url, intervalMs, tick]);
+  }, [key, intervalMs, tick]);
 
   const refresh = useCallback(() => {
     setTick((previous) => previous + 1);
@@ -69,7 +70,25 @@ function usePolled<T>(
   return { state, refresh };
 }
 
-export function usePolledProjection<T>(
+/**
+ * One audience-narrowed payload, polled. The raw payload is handed back rather
+ * than a parsed one, so a surface can inspect what actually arrived — the client
+ * view needs to notice a redaction failure rather than quietly narrow past it.
+ */
+export function usePolledAudience(
+  launchId: string,
+  audience: AudienceClass,
+  intervalMs: number = DEFAULT_RETRY_AFTER_MS,
+): Polled<unknown> {
+  return usePolled<unknown>(
+    launchId + ":" + audience,
+    (signal) => readAudienceView(launchId, audience, signal),
+    intervalMs,
+  );
+}
+
+/** The public guest pass. No session, so no audience class. */
+export function usePolledPublic<T>(
   url: string,
   parse: (raw: unknown) => T | null,
   intervalMs: number = DEFAULT_RETRY_AFTER_MS,
@@ -78,14 +97,7 @@ export function usePolledProjection<T>(
   parseRef.current = parse;
   return usePolled<T>(
     url,
-    (signal) => readProjection<T>(url, parseRef.current, signal),
+    (signal) => readPublicProjection<T>(url, parseRef.current, signal),
     intervalMs,
   );
-}
-
-export function usePolledRaw(
-  url: string,
-  intervalMs: number = DEFAULT_RETRY_AFTER_MS,
-): Polled<unknown> {
-  return usePolled<unknown>(url, (signal) => readRawProjection(url, signal), intervalMs);
 }

@@ -17,7 +17,6 @@ import { useCallback, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import type { ConsentState } from "../../contracts/events";
 import { sendCommand } from "./data";
-import { MEDIA_VIEW, projectionEndpoint } from "./endpoints";
 import { idempotencyKey } from "./idempotency";
 import type { MediaRow } from "./media-view";
 import {
@@ -27,9 +26,10 @@ import {
   WITHDRAWAL_NOTE,
   buildMediaView,
 } from "./media-view";
-import { parseMediaEvidence, parseMediaProjection } from "./read-model";
+import type { MediaSelection } from "./read-model";
+import { selectMedia } from "./read-model";
 import { Chip, DemoNav, Field, LoadingOrError, Notice, Panel, SurfaceHeader } from "./shell";
-import { usePolledRaw } from "./use-projection";
+import { usePolledAudience } from "./use-projection";
 import "./media.css";
 
 interface Feedback {
@@ -45,8 +45,7 @@ function consentTone(consent: ConsentState): "neutral" | "pending" | "observed" 
 }
 
 export function MediaRegister({ launchId }: { launchId: string }) {
-  const url = projectionEndpoint(launchId, "operator", MEDIA_VIEW);
-  const { state, refresh } = usePolledRaw(url);
+  const { state, refresh } = usePolledAudience(launchId, "operator");
 
   const [linkUrl, setLinkUrl] = useState("");
   const [capturer, setCapturer] = useState("");
@@ -55,12 +54,18 @@ export function MediaRegister({ launchId }: { launchId: string }) {
   const [pending, setPending] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const view = useMemo(() => {
-    if (state.kind !== "ready") return null;
-    const projection = parseMediaProjection(state.data);
-    if (projection === null) return null;
-    return buildMediaView(projection, parseMediaEvidence(state.data));
-  }, [state]);
+  const selection = useMemo<MediaSelection | null>(
+    () => (state.kind === "ready" ? selectMedia(state.data) : null),
+    [state],
+  );
+
+  const view = useMemo(
+    () =>
+      selection !== null && selection.kind === "ready"
+        ? buildMediaView(selection.projection, selection.evidence)
+        : null,
+    [selection],
+  );
 
   const registerLink = useCallback(() => {
     if (view === null) return;
@@ -142,6 +147,21 @@ export function MediaRegister({ launchId }: { launchId: string }) {
             detail={state.kind === "unavailable" ? state.detail : undefined}
             what="the media register"
           />
+        ) : null}
+
+        {selection !== null && selection.kind === "absent" ? (
+          <Notice level="warn">
+            <strong>No media register reached this page.</strong> The operator payload carried no
+            media field, so there is nothing to show — which is a different statement from an
+            empty register, and this page will not present it as one.
+          </Notice>
+        ) : null}
+
+        {selection !== null && selection.kind === "malformed" ? (
+          <Notice level="warn">
+            <strong>Nothing to show.</strong> A media register arrived but did not match the shape
+            this page consumes, and it will not guess at the parts it recognises.
+          </Notice>
         ) : null}
 
         {feedback === null ? null : (

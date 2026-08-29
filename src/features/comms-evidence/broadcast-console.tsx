@@ -29,9 +29,8 @@ import {
 import type { BroadcastRow } from "./comms-view";
 import { buildCommsView } from "./comms-view";
 import { sendCommand } from "./data";
-import { COMMS_VIEW, projectionEndpoint } from "./endpoints";
 import { idempotencyKey } from "./idempotency";
-import { parseCommsProjection } from "./read-model";
+import { selectComms } from "./read-model";
 import { containsDeliveryClaim } from "./status";
 import {
   Chip,
@@ -43,7 +42,7 @@ import {
   Panel,
   SurfaceHeader,
 } from "./shell";
-import { usePolledProjection } from "./use-projection";
+import { usePolledAudience } from "./use-projection";
 import "./comms.css";
 
 type Adapter = "SIMULATED" | "MANUAL";
@@ -73,8 +72,7 @@ function segmentLabel(kind: AudienceSegmentKind, from: string, to: string): stri
 }
 
 export function BroadcastConsole({ launchId }: { launchId: string }) {
-  const url = projectionEndpoint(launchId, "operator", COMMS_VIEW);
-  const { state, refresh } = usePolledProjection<CommsProjection>(url, parseCommsProjection);
+  const { state, refresh } = usePolledAudience(launchId, "operator");
 
   const [segment, setSegment] = useState<AudienceSegmentKind>("position_band");
   const [bandFrom, setBandFrom] = useState("");
@@ -86,7 +84,10 @@ export function BroadcastConsole({ launchId }: { launchId: string }) {
   const [pending, setPending] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
-  const projection = state.kind === "ready" ? state.data : null;
+  const projection = useMemo<CommsProjection | null>(
+    () => (state.kind === "ready" ? selectComms(state.data) : null),
+    [state],
+  );
   const throughSeq = state.kind === "ready" ? state.throughSeq : null;
 
   const view = useMemo(

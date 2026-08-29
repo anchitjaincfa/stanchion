@@ -192,20 +192,6 @@ export function parseSpanMetric(
   );
 }
 
-// ---- envelope -------------------------------------------------------------
-
-/**
- * A response may arrive as a bare projection or wrapped in the
- * `ProjectionResult` envelope from the projection-reader port. Accept both.
- */
-export function unwrapProjection(body: unknown): { state: unknown; throughSeq: number | null } {
-  if (isRecord(body) && "state" in body) {
-    return { state: body["state"], throughSeq: num(body["throughSeq"]) };
-  }
-  if (isRecord(body)) return { state: body, throughSeq: num(body["throughSeq"]) };
-  return { state: body, throughSeq: null };
-}
-
 // ---- comms ----------------------------------------------------------------
 
 export function parseCommsProjection(raw: unknown): CommsProjection | null {
@@ -450,4 +436,34 @@ export function parseMediaEvidence(raw: unknown): Readonly<Record<string, MediaE
     };
   }
   return out;
+}
+
+// ---- selecting a sub-projection out of an audience payload ----------------
+
+/**
+ * The query endpoint returns one audience payload per class, so the operator
+ * console arrives whole and the comms register is a field on it.
+ */
+export function selectComms(state: unknown): CommsProjection | null {
+  if (!isRecord(state)) return null;
+  return parseCommsProjection(state["comms"]);
+}
+
+export type MediaSelection =
+  | {
+      readonly kind: "ready";
+      readonly projection: MediaProjection;
+      readonly evidence: Readonly<Record<string, MediaEvidence>>;
+    }
+  /** The payload carried no media register at all. Not the same as an empty one. */
+  | { readonly kind: "absent" }
+  | { readonly kind: "malformed" };
+
+export function selectMedia(state: unknown): MediaSelection {
+  if (!isRecord(state)) return { kind: "malformed" };
+  const raw = state["media"];
+  if (raw === undefined || raw === null) return { kind: "absent" };
+  const projection = parseMediaProjection(raw);
+  if (projection === null) return { kind: "malformed" };
+  return { kind: "ready", projection, evidence: parseMediaEvidence(raw) };
 }
