@@ -152,6 +152,24 @@ function jsonText(value: unknown): string {
   return JSON.stringify(value ?? null) ?? "null";
 }
 
+/**
+ * A jsonb column can come back as an object or, if it was written through a
+ * driver path that JSON-encoded an already-serialised string, as a JSON string
+ * one level too deep. Unwrapping here means a stream written by either path
+ * still projects, instead of silently reducing to zeroes.
+ */
+function unwrapJson(raw: unknown): unknown {
+  let value = raw;
+  for (let i = 0; i < 2 && typeof value === "string"; i += 1) {
+    try {
+      value = JSON.parse(value) as unknown;
+    } catch {
+      return {};
+    }
+  }
+  return value;
+}
+
 function rowToEvent(tenantId: string, launchId: string, row: EventRow): OperationalEvent | null {
   const type = asEventType(row.type);
   // Unreachable in practice: every write goes through DraftEvent, whose type is
@@ -170,7 +188,7 @@ function rowToEvent(tenantId: string, launchId: string, row: EventRow): Operatio
     approvedBy: row.approved_by ?? undefined,
     authority: row.authority ?? undefined,
     reason: row.reason ?? undefined,
-    payload: asRecord(row.payload),
+    payload: asRecord(unwrapJson(row.payload)),
   };
 }
 
@@ -292,7 +310,7 @@ export async function readCurrentProjection(
        and audience_class = ${audience} and projector_version = ${PROJECTOR_VERSION}
   `;
   if (rows.length === 0) return null;
-  return { throughSeq: toInt(rows[0].through_seq), state: rows[0].state };
+  return { throughSeq: toInt(rows[0].through_seq), state: unwrapJson(rows[0].state) };
 }
 
 async function readIdempotency(
