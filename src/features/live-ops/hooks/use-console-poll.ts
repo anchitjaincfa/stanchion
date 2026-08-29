@@ -21,10 +21,35 @@ import {
   type PollState,
 } from "../lib/polling";
 
+/**
+ * The read endpoint's audience classes, as declared in
+ * `src/kernel/ports/command-bus.ts` (`AudienceClass`). This hook only ever
+ * requests the two audiences a live-ops screen can be: the operator console
+ * or one station.
+ */
+type ConsoleView = "console" | "station";
+
+/** The wire value the endpoint actually reads: `?audience=...`, never `?view=...`. */
+export function audienceFor(view: ConsoleView): "operator" | "station" {
+  return view === "station" ? "station" : "operator";
+}
+
+/**
+ * Builds the query suffix sent to the read endpoint. Pulled out of the hook
+ * so the exact wire contract — `audience=`, not the old `view=` — is testable
+ * without rendering a component: CONFIRMED #6 was this function sending the
+ * wrong key while the station screen sat on "Waiting for station projection".
+ */
+export function buildConsoleQuery(view: ConsoleView, station?: string): string {
+  const params: string[] = ["audience=" + encodeURIComponent(audienceFor(view))];
+  if (station !== undefined && station !== "") params.push("station=" + encodeURIComponent(station));
+  return params.join("&");
+}
+
 export interface ConsolePollOptions<S> {
   readonly launchId: string;
   /** Audience view requested from the read endpoint. */
-  readonly view: "console" | "station";
+  readonly view: ConsoleView;
   /** Must be a stable reference; a module-level function is the intent. */
   readonly readSnapshot: (candidate: unknown) => S | null;
   readonly station?: string;
@@ -56,9 +81,10 @@ export function useConsolePoll<S>(options: ConsolePollOptions<S>): ConsolePollHa
 
   const url = useMemo(() => {
     const base = "/api/launches/" + encodeURIComponent(launchId) + "/console";
-    const params: string[] = ["view=" + encodeURIComponent(view)];
-    if (station !== undefined && station !== "") params.push("station=" + encodeURIComponent(station));
-    return { base, suffix: params.join("&") };
+    // The endpoint reads `audience`, not `view` — that mismatch is exactly the
+    // station data leak this hook exists to not repeat. `view` stays as this
+    // hook's own vocabulary; only `buildConsoleQuery` decides the wire value.
+    return { base, suffix: buildConsoleQuery(view, station) };
   }, [launchId, view, station]);
 
   useEffect(() => {
