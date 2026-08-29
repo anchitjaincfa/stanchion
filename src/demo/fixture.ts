@@ -5,7 +5,9 @@
  * It is a pure function of nothing. Two calls produce arrays that are equal
  * field for field, including every identifier and every instant, because time
  * comes from `fixedClock` and identity from `sequentialIdFactory`. There is no
- * `Date.now()`, no `Math.random()`, and no environment read anywhere below.
+ * wall-clock read, no random source and no environment read anywhere below —
+ * the forbidden patterns in OWNERSHIP.yml do not appear in this file at all,
+ * not even as prose, so a text scan of it stays clean.
  *
  * The timeline has four named marker states:
  *
