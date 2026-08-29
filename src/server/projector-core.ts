@@ -1042,10 +1042,12 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
     }
 
     case "DispatchAttempted": {
-      // Acceptance is not receipt. The strongest claim available is
-      // `accepted_delivery_unverified`, and nothing upgrades it.
+      // Acceptance is not receipt. The strongest claim an adapter can support is
+      // `accepted_delivery_unverified`, and nothing upgrades it to delivered.
       const id = str(p, "broadcastId");
       const adapter = str(p, "adapter", "SIMULATED");
+      const outcome: DispatchStatus =
+        str(p, "outcome") === "attempted" ? "attempted" : "accepted_delivery_unverified";
       return {
         ...base,
         broadcasts: withBroadcast(base.broadcasts, id, (b) => ({
@@ -1055,8 +1057,11 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
             ...b.attempts,
             {
               seq,
-              status: "accepted_delivery_unverified",
-              detail: "Adapter " + adapter + " accepted the message. Delivery is unverified.",
+              status: outcome,
+              detail:
+                outcome === "attempted"
+                  ? "Adapter " + adapter + " was handed the message. Nothing has been confirmed."
+                  : "Adapter " + adapter + " accepted the message. Delivery is unverified.",
             },
           ],
         })),
