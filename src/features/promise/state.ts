@@ -91,6 +91,28 @@ function note(state: LedgerState, seq: number, kind: string, detail: string): vo
   state.anomalies.push({ seq, kind, detail });
 }
 
+/**
+ * Inventory events come in two shapes. `CommandPayloads` declares them
+ * single-lot (`lotId` + `units`), but a receipt that inspects or releases every
+ * lot at one recorded sequence carries a `lots` array. Reading only `lotId`
+ * moved nothing, which left the ledger with no saleable stock and no promises.
+ */
+function lotMoves(p: Payload): readonly { lotId: string; units: number; variantId: string }[] {
+  const out: { lotId: string; units: number; variantId: string }[] = [];
+  for (const raw of readObjectList(p, "lots")) {
+    const lotId = readString(raw, "lotId");
+    const units = readNumber(raw, "units");
+    if (lotId !== null && units !== null && units > 0) {
+      out.push({ lotId, units, variantId: readString(raw, "variantId") ?? readString(p, "variantId") ?? "" });
+    }
+  }
+  if (out.length > 0) return out;
+  const lotId = readString(p, "lotId");
+  const units = readNumber(p, "units");
+  if (lotId === null || units === null) return [];
+  return [{ lotId, units, variantId: readString(p, "variantId") ?? "" }];
+}
+
 function getLot(state: LedgerState, lotId: string, variantId: string): Lot {
   const existing = state.lots.get(lotId);
   if (existing) {
@@ -732,22 +754,21 @@ export function buildLedgerState(events: readonly OperationalEvent[]): LedgerSta
       }
 
       case "InventoryInspected": {
-        const lotId = readString(p, "lotId");
-        const units = readNumber(p, "units");
-        if (lotId === null || units === null) break;
-        const lot = getLot(state, lotId, readString(p, "variantId") ?? "");
-        const take = Math.min(lot.counts.received, units);
-        lot.counts.received -= take;
-        lot.counts.inspected += take;
-        markCounted(state, lot, ev.seq, observationMs(ev, p, "countedAt"));
+        for (const move of lotMoves(p)) {
+          const lot = getLot(state, move.lotId, move.variantId);
+          const take = Math.min(lot.counts.received, move.units);
+          lot.counts.received -= take;
+          lot.counts.inspected += take;
+          markCounted(state, lot, ev.seq, observationMs(ev, p, "countedAt"));
+        }
         break;
       }
 
       case "InventoryReleasedToSaleable": {
-        const lotId = readString(p, "lotId");
-        const units = readNumber(p, "units");
-        if (lotId === null || units === null) break;
-        const lot = getLot(state, lotId, readString(p, "variantId") ?? "");
+        for (const move of lotMoves(p)) {
+        const lotId = move.lotId;
+        const units = move.units;
+        const lot = getLot(state, lotId, move.variantId);
         // Only INSPECTED stock may become saleable. Returned-from-withdrawn
         // stock therefore has to be re-inspected first, by construction.
         const take = Math.min(lot.counts.inspected, units);
@@ -762,6 +783,7 @@ export function buildLedgerState(events: readonly OperationalEvent[]): LedgerSta
         lot.counts.inspected -= take;
         lot.counts.saleable += take;
         markCounted(state, lot, ev.seq, observationMs(ev, p, "countedAt"));
+        }
         break;
       }
 

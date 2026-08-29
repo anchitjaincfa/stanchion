@@ -460,6 +460,39 @@ function moveUnits(
   return mergeLots(out);
 }
 
+/**
+ * Inventory events come in two shapes. `CommandPayloads` declares them
+ * single-lot (`lotId` + `units`), but a real receipt inspects or releases every
+ * lot at one recorded sequence, so those events carry a `lots` array instead.
+ * Reading only `lotId` silently moved nothing and left the whole board at zero.
+ */
+function lotMoves(p: Record<string, unknown>): readonly { lotId: string; units: number }[] {
+  const many = recList(p, "lots");
+  if (many.length > 0) {
+    const out: { lotId: string; units: number }[] = [];
+    for (const raw of many) {
+      const lotId = str(raw, "lotId");
+      const units = num(raw, "units");
+      if (lotId !== "" && units > 0) out.push({ lotId, units });
+    }
+    if (out.length > 0) return out;
+  }
+  const lotId = str(p, "lotId");
+  const units = num(p, "units");
+  return lotId !== "" && units > 0 ? [{ lotId, units }] : [];
+}
+
+function moveAll(
+  lots: readonly LotRecord[],
+  moves: readonly { lotId: string; units: number }[],
+  from: InventoryState,
+  to: InventoryState,
+): readonly LotRecord[] {
+  let next = lots;
+  for (const m of moves) next = moveUnits(next, m.lotId, m.units, from, to);
+  return next;
+}
+
 function unitsInState(lots: readonly LotRecord[], state: InventoryState): number {
   let total = 0;
   for (const lot of lots) if (lot.state === state) total += lot.units;
@@ -623,7 +656,7 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
     case "InventoryInspected":
       return {
         ...base,
-        lots: moveUnits(base.lots, str(p, "lotId"), num(p, "units"), "received", "inspected"),
+        lots: moveAll(base.lots, lotMoves(p), "received", "inspected"),
         lastCountAt: event.occurredAt,
         lastCountSeq: seq,
       };
@@ -631,7 +664,7 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
     case "InventoryReleasedToSaleable":
       return {
         ...base,
-        lots: moveUnits(base.lots, str(p, "lotId"), num(p, "units"), "inspected", "saleable"),
+        lots: moveAll(base.lots, lotMoves(p), "inspected", "saleable"),
       };
 
     case "InventoryWithdrawn": {
@@ -649,7 +682,7 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
     case "InventoryReturnedToInspection":
       return {
         ...base,
-        lots: moveUnits(base.lots, str(p, "lotId"), num(p, "units"), "withdrawn", "inspected"),
+        lots: moveAll(base.lots, lotMoves(p), "withdrawn", "inspected"),
       };
 
     case "InventoryUncertaintyRaised": {
