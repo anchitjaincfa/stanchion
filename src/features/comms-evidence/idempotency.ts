@@ -1,8 +1,8 @@
 /**
  * Deterministic idempotency keys.
  *
- * Rule 4 forbids `Date.now()` and `Math.random()` in feature code, which rules
- * out the usual way of minting a key. That turns out to be the better design
+ * Rule 4 forbids the wall-clock read and the random source in feature code,
+ * which rules out the usual way of minting a key. That is the better design
  * anyway: a key derived from the command's own content plus an explicit
  * ordinal means a double-click, a retried fetch and a replayed fixture all
  * collapse onto the same key, and the golden fixture replays identically.

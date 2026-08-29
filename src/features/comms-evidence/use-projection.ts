@@ -4,8 +4,8 @@
  * Polling, never SSE. The projection-reader port says why: long-lived streams
  * pin serverless executions and Postgres is not a broadcast bus.
  *
- * There is no `Date.now()` here and no jitter, because rule 4 forbids both the
- * clock and the random source in feature code, and because a fixed cadence
+ * There is no wall-clock read here and no jitter, because rule 4 forbids both
+ * the clock and the random source in feature code, and because a fixed cadence
  * replays identically.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
