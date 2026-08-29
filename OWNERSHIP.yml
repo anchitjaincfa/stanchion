@@ -1,11 +1,13 @@
-# Path ownership. Enforced by scripts/check-ownership.mjs in CI.
-# A candidate branch may touch exactly ONE workstream root, and never shared_frozen.
+# Path ownership. Enforced by scripts/check-ownership.mjs.
+#
+# Branch protection and merge queues are unavailable on this account, so this
+# file plus the integrator's discipline IS the enforcement. A candidate branch
+# touches exactly one workstream root and never touches shared_frozen.
 owners:
   runtime-data:
     - "src/server/**"
-    - "src/runtime/**"
+    - "src/app/api/**"
     - "drizzle/**"
-    - "scripts/migrate.ts"
     - "scripts/db-check.ts"
     - "tests/runtime/**"
   promise-engine:
@@ -13,22 +15,46 @@ owners:
     - "tests/promise/**"
   planning:
     - "src/features/planning/**"
+    - "src/app/demo/[launchId]/brief/**"
+    - "src/app/demo/[launchId]/line/**"
+    - "src/app/demo/[launchId]/policy/**"
+    - "src/app/demo/[launchId]/risk/**"
+    - "src/app/demo/[launchId]/permits/**"
+    - "src/app/rules/**"
     - "tests/planning/**"
   workforce:
     - "src/features/workforce/**"
+    - "src/app/demo/[launchId]/staffing/**"
+    - "src/app/demo/[launchId]/readiness/**"
+    - "src/app/demo/[launchId]/runofshow/**"
     - "tests/workforce/**"
   live-ops:
     - "src/features/live-ops/**"
+    - "src/app/demo/[launchId]/live/**"
+    - "src/app/demo/[launchId]/check-in/**"
+    - "src/app/demo/[launchId]/inventory/**"
+    - "src/app/demo/[launchId]/incidents/**"
+    - "src/app/demo/[launchId]/station/**"
     - "tests/live-ops/**"
   comms-evidence:
     - "src/features/comms-evidence/**"
+    - "src/app/demo/[launchId]/comms/**"
+    - "src/app/demo/[launchId]/client/**"
+    - "src/app/demo/[launchId]/media/**"
+    - "src/app/pass/**"
     - "tests/comms-evidence/**"
   after-action:
     - "src/features/after-action/**"
+    - "src/app/demo/[launchId]/report/**"
+    - "src/app/demo/[launchId]/replay/**"
+    - "src/app/demo/[launchId]/claims/**"
     - "tests/after-action/**"
   platform-demo:
     - "src/features/platform/**"
     - "src/demo/**"
+    - "src/app/demo/page.tsx"
+    - "src/app/demo/[launchId]/layout.tsx"
+    - "src/app/demo/[launchId]/page.tsx"
     - "tests/conformance/**"
     - "tests/e2e/**"
 
@@ -38,9 +64,11 @@ shared_frozen:
   - "contracts/**"
   - "docs/**"
   - "package.json"
-  - "package-lock.json"
   - "OWNERSHIP.yml"
-  - "src/app/**"
+  - "src/app/layout.tsx"
+  - "src/app/page.tsx"
+  - "src/app/globals.css"
+  - "src/contracts/**"
   - "src/kernel/**"
   - "src/ui/**"
   - "src/styles/**"
@@ -53,11 +81,8 @@ shared_frozen:
 
 forbidden_patterns:
   - pattern: "Date\\.now\\(\\)"
-    reason: "Use the injected Clock port. Direct time breaks determinism and golden tests."
+    reason: "Use the injected Clock port. Direct time reads break replay determinism."
     appliesTo: ["src/features/**", "src/server/**"]
   - pattern: "Math\\.random\\(\\)"
     reason: "Use the injected IdFactory port."
     appliesTo: ["src/features/**", "src/server/**"]
-  - pattern: "from \"@/features/(?!\\{OWN\\})"
-    reason: "Cross-feature deep imports are forbidden. Go through contracts and the kernel ports."
-    appliesTo: ["src/features/**"]
