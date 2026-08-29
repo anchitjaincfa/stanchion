@@ -1,0 +1,118 @@
+/* Media link and consent register. Feature-owned; tokens only. */
+
+.ce-media-item {
+  background: var(--s-surface-2);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  padding: 14px 15px;
+  margin-bottom: var(--s-gap);
+}
+
+.ce-media-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.ce-media-url {
+  font-family: var(--s-mono);
+  font-size: 13px;
+  color: var(--s-forecast);
+  word-break: break-all;
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--s-forecast) 40%, transparent);
+}
+
+.ce-media-host {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-faint);
+  margin: 5px 0 0;
+}
+
+.ce-media-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 18px;
+  margin: 13px 0 0;
+}
+
+.ce-media-facts dt {
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  margin-bottom: 4px;
+}
+
+.ce-media-facts dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--s-text-dim);
+}
+
+.ce-media-facts dd.ce-unrecorded {
+  color: var(--s-text-faint);
+  font-style: italic;
+  font-size: 12px;
+}
+
+.ce-trail {
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--s-border);
+}
+
+.ce-trail h4 {
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  margin: 0 0 8px;
+}
+
+.ce-trail ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.ce-trail li {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+  margin-bottom: 6px;
+}
+
+.ce-trail .ce-trail-seq {
+  font-family: var(--s-mono);
+  color: var(--s-text-faint);
+}
+
+.ce-consent-form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--s-border);
+}
+
+.ce-consent-form .ce-field {
+  margin-bottom: 0;
+  min-width: 170px;
+  flex: 1 1 170px;
+}
+
+.ce-consent-meaning {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--s-text-faint);
+  margin: 10px 0 0;
+}

@@ -1,0 +1,309 @@
+/*
+ * Shared chrome for the comms and evidence surfaces.
+ * Feature-owned, composed only from the frozen tokens in src/styles/tokens.css.
+ * State colours are never redefined here: an amber chip means the same thing on
+ * this surface as it does on the live console.
+ */
+
+.ce {
+  background: var(--s-bg);
+  color: var(--s-text);
+  font-family: var(--s-sans);
+  min-height: 100vh;
+  padding: 0 20px 80px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ce-inner {
+  max-width: 1060px;
+  margin-inline: auto;
+}
+
+.ce-head {
+  padding: 40px 0 24px;
+  border-bottom: 1px solid var(--s-border);
+  margin-bottom: 28px;
+}
+
+.ce-kicker {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--s-accent);
+  margin: 0 0 14px;
+}
+
+.ce-head h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.ce-lede {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--s-text-dim);
+  max-width: 68ch;
+  margin: 0;
+}
+
+.ce-seq {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-faint);
+  margin: 14px 0 0;
+}
+
+.ce-panel {
+  background: var(--s-surface);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  padding: var(--s-pad);
+  margin-bottom: var(--s-gap);
+}
+
+.ce-panel > h2 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--s-text-dim);
+  margin: 0 0 4px;
+}
+
+.ce-panel-note {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+  margin: 0 0 14px;
+  max-width: 74ch;
+}
+
+.ce-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--s-border-strong);
+  color: var(--s-text-dim);
+  white-space: nowrap;
+}
+
+.ce-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ce-tone-neutral { color: var(--s-text-dim); border-color: var(--s-border-strong); }
+.ce-tone-pending { color: var(--s-constrained); border-color: color-mix(in srgb, var(--s-constrained) 45%, transparent); }
+.ce-tone-unverified { color: var(--s-forecast); border-color: color-mix(in srgb, var(--s-forecast) 45%, transparent); }
+.ce-tone-bad { color: var(--s-hold); border-color: color-mix(in srgb, var(--s-hold) 50%, transparent); }
+.ce-tone-observed { color: var(--s-open); border-color: color-mix(in srgb, var(--s-open) 45%, transparent); }
+
+.ce-metric {
+  font-family: var(--s-mono);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--s-text);
+  display: block;
+}
+
+.ce-metric.ce-unavailable {
+  font-size: 15px;
+  color: var(--s-text-faint);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+.ce-metric-note {
+  display: block;
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  margin-top: 5px;
+}
+
+.ce-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s-gap);
+}
+
+.ce-cell {
+  background: var(--s-surface-2);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  padding: 13px 14px;
+}
+
+.ce-cell h3 {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-text-dim);
+  margin: 0 0 8px;
+}
+
+.ce-cell p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--s-text-faint);
+  margin: 9px 0 0;
+}
+
+.ce-notice {
+  border-radius: var(--s-radius);
+  border: 1px solid var(--s-border-strong);
+  border-left-width: 3px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--s-text-dim);
+  margin-bottom: var(--s-gap);
+  background: var(--s-surface-2);
+}
+
+.ce-notice strong {
+  color: var(--s-text);
+  font-weight: 600;
+}
+
+.ce-notice-warn { border-left-color: var(--s-constrained); }
+.ce-notice-bad { border-left-color: var(--s-hold); }
+.ce-notice-info { border-left-color: var(--s-forecast); }
+.ce-notice-good { border-left-color: var(--s-open); }
+
+.ce-field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.ce-field > span {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-text-dim);
+  margin-bottom: 6px;
+}
+
+.ce-field > small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--s-text-faint);
+  margin-top: 5px;
+}
+
+.ce-input,
+.ce-textarea,
+.ce-select {
+  width: 100%;
+  background: var(--s-surface-3);
+  border: 1px solid var(--s-border-strong);
+  border-radius: var(--s-radius);
+  color: var(--s-text);
+  font-family: var(--s-sans);
+  font-size: 14px;
+  padding: 9px 11px;
+}
+
+.ce-textarea {
+  min-height: 110px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.ce-input:focus,
+.ce-textarea:focus,
+.ce-select:focus {
+  outline: 2px solid var(--s-accent);
+  outline-offset: 1px;
+}
+
+.ce-mono {
+  font-family: var(--s-mono);
+}
+
+.ce-btn {
+  font-family: var(--s-sans);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 16px;
+  border-radius: var(--s-radius);
+  border: 1px solid var(--s-border-strong);
+  background: var(--s-surface-3);
+  color: var(--s-text);
+  cursor: pointer;
+}
+
+.ce-btn:hover:not(:disabled) {
+  border-color: var(--s-text-faint);
+}
+
+.ce-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ce-btn-primary {
+  background: var(--s-accent);
+  color: var(--s-accent-ink);
+  border-color: var(--s-accent);
+}
+
+.ce-btn-danger {
+  border-color: color-mix(in srgb, var(--s-hold) 60%, transparent);
+  color: var(--s-hold);
+}
+
+.ce-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ce-empty {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--s-text-faint);
+  margin: 0;
+}
+
+.ce-nav {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 18px;
+}
+
+.ce-nav a {
+  color: var(--s-text-faint);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.ce-nav a:hover {
+  color: var(--s-text);
+  border-bottom-color: var(--s-border-strong);
+}

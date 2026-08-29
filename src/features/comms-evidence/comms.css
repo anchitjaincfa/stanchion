@@ -1,0 +1,231 @@
+/* Broadcast composer and dispatch evidence. Feature-owned; tokens only. */
+
+.ce-broadcast {
+  background: var(--s-surface-2);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  padding: 14px 15px;
+  margin-bottom: var(--s-gap);
+}
+
+.ce-broadcast-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.ce-broadcast-audience {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--s-text);
+  margin: 0 0 4px;
+}
+
+.ce-broadcast-meta {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-faint);
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ce-broadcast-body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--s-text);
+  background: var(--s-surface-3);
+  border-left: 2px solid var(--s-border-strong);
+  border-radius: 0 var(--s-radius) var(--s-radius) 0;
+  padding: 10px 13px;
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+}
+
+.ce-evidence-summary {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+  margin: 0 0 12px;
+}
+
+.ce-attempts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ce-attempts caption {
+  text-align: left;
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  padding-bottom: 7px;
+}
+
+.ce-attempts th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  border-bottom: 1px solid var(--s-border);
+  padding: 0 10px 6px 0;
+}
+
+.ce-attempts td {
+  vertical-align: top;
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--s-border);
+  color: var(--s-text-dim);
+  line-height: 1.5;
+}
+
+.ce-attempts td.ce-seq-cell {
+  font-family: var(--s-mono);
+  color: var(--s-text-faint);
+  white-space: nowrap;
+}
+
+.ce-permanent {
+  font-size: 11px;
+  color: var(--s-text-faint);
+  margin: 8px 0 0;
+  font-style: italic;
+}
+
+.ce-dispatch {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px dashed var(--s-border);
+}
+
+.ce-dispatch .ce-field {
+  margin-bottom: 0;
+  min-width: 170px;
+  flex: 0 1 auto;
+}
+
+.ce-recovery {
+  margin-top: 13px;
+  border: 1px solid color-mix(in srgb, var(--s-hold) 45%, transparent);
+  border-radius: var(--s-radius);
+  padding: 13px 14px;
+  background: color-mix(in srgb, var(--s-hold) 8%, var(--s-surface-3));
+}
+
+.ce-recovery h4 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s-hold);
+  margin: 0 0 6px;
+}
+
+.ce-recovery p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+  margin: 0 0 12px;
+  max-width: 70ch;
+}
+
+.ce-recovery-fields {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.ce-recovery-fields .ce-field {
+  margin-bottom: 0;
+  min-width: 170px;
+}
+
+.ce-members {
+  margin-top: 8px;
+}
+
+.ce-members summary {
+  cursor: pointer;
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-faint);
+}
+
+.ce-members ul {
+  list-style: none;
+  padding: 10px 0 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ce-members li {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-dim);
+  background: var(--s-surface-3);
+  border: 1px solid var(--s-border);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+
+.ce-review {
+  background: var(--s-surface-3);
+  border: 1px dashed var(--s-border-strong);
+  border-radius: var(--s-radius);
+  padding: 13px 14px;
+  margin: 4px 0 14px;
+}
+
+.ce-review dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(140px, auto) 1fr;
+  gap: 6px 16px;
+  font-size: 12px;
+}
+
+.ce-review dt {
+  color: var(--s-text-faint);
+  font-family: var(--s-mono);
+  font-size: 11px;
+}
+
+.ce-review dd {
+  margin: 0;
+  color: var(--s-text-dim);
+  line-height: 1.5;
+}
+
+.ce-two-col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-gap);
+}
+
+@media (min-width: 860px) {
+  .ce-two-col {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ce-check {
+  margin-bottom: 12px;
+}
+
+.ce-check span {
+  font-size: 13px;
+  color: var(--s-text-dim);
+  line-height: 1.4;
+}
