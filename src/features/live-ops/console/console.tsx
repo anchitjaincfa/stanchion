@@ -110,11 +110,15 @@ function LiveOpsConsole({ launchId }: { launchId: string }) {
 
               <HeadcountPanel snapshot={snapshot} />
 
-              <InventorySummary inventory={snapshot.inventory} launchId={launchId} />
+              <InventorySummary
+                inventory={snapshot.inventory}
+                launchId={launchId}
+                throughSeq={snapshot.throughSeq}
+              />
 
               <IncidentStrip incidents={snapshot.incidents} launchId={launchId} />
 
-              <StaffingPanel staffing={snapshot.staffing} />
+              <StaffingPanel staffing={snapshot.staffing} throughSeq={snapshot.throughSeq} />
 
               <CounterPanel
                 zones={snapshot.zones}

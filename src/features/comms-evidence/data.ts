@@ -96,6 +96,12 @@ export async function readAudienceView(
 /**
  * A plain GET read, used only by the public guest pass, which has no session
  * and therefore no audience class to ask the query endpoint for.
+ *
+ * The route's contract: `{ ok: true, pass: GuestPassProjection }` on 200,
+ * `{ ok: false, code: "NOT_FOUND" }` on 404. A malformed or missing body on any
+ * other status is a transport-level failure, never a "no such pass" answer —
+ * the two are reported with different reasons so the surface can tell a real
+ * unknown code apart from our own endpoint being unreachable.
  */
 export async function readPublicProjection<T>(
   url: string,
@@ -113,6 +119,9 @@ export async function readPublicProjection<T>(
   } catch {
     return transportFailure(url);
   }
+
+  const body = await readBody(response);
+
   if (response.status === 404) {
     return {
       ok: false,
@@ -120,16 +129,23 @@ export async function readPublicProjection<T>(
       detail: "That pass code is not published on this launch.",
     };
   }
-  if (!response.ok) {
+  if (!response.ok || !isRecord(body) || body["ok"] !== true) {
+    const code = isRecord(body) && typeof body["code"] === "string" ? body["code"] : null;
+    if (code === "NOT_FOUND") {
+      return {
+        ok: false,
+        reason: "not_found",
+        detail: "That pass code is not published on this launch.",
+      };
+    }
     return {
       ok: false,
       reason: "http_" + response.status,
       detail: "The pass endpoint answered " + response.status + ".",
     };
   }
-  const body = await readBody(response);
-  const state = isRecord(body) && "state" in body ? body["state"] : body;
-  const parsed = parse(state);
+
+  const parsed = parse(body["pass"]);
   if (parsed === null) {
     return {
       ok: false,
@@ -137,8 +153,7 @@ export async function readPublicProjection<T>(
       detail: "The pass did not arrive in a shape this page can read.",
     };
   }
-  const throughSeq = isRecord(body) ? finiteNumber(body["throughSeq"]) : null;
-  return { ok: true, data: parsed, throughSeq };
+  return { ok: true, data: parsed, throughSeq: null };
 }
 
 export type CommandOutcome =

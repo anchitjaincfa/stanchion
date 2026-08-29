@@ -167,8 +167,13 @@ interface EmitInput {
  */
 export function generateFixture(): readonly FixtureEvent[] {
   const clockPlanning = fixedClock("2026-08-26T16:00:00.000Z", 900_000);
-  const clockInventory = fixedClock("2026-08-29T13:00:00.000Z", 600_000);
-  const clockPromises = fixedClock("2026-08-29T15:30:00.000Z", 2_000);
+  // Stock lands, is inspected and is released in the hour before doors, not the
+  // early afternoon. This is how a drop actually runs, and it matters mechanically:
+  // the ledger freezes new promises when the last physical count is over an hour
+  // old, so a fixture that counted at 13:30 for a 17:00 door would open in a
+  // freeze state and never demonstrate a firm frontier.
+  const clockInventory = fixedClock("2026-08-29T16:00:00.000Z", 300_000);
+  const clockPromises = fixedClock("2026-08-29T16:20:00.000Z", 2_000);
   const clockReadiness = fixedClock("2026-08-29T16:50:00.000Z", 60_000);
   const clockOpen = fixedClock("2026-08-29T17:00:00.000Z", 60_000);
   const clockCrisis = fixedClock("2026-08-29T17:17:00.000Z", 1_000);

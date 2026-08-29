@@ -156,3 +156,37 @@ describe("the client view", () => {
     );
   });
 });
+
+describe("the cutoff communication fact (defect #13)", () => {
+  it("never claims parties after the cutoff have been told, from the cutoff fact alone", () => {
+    const view = buildClientView(clientProjection());
+    const cutoff = view.facts.find((f) => f.key === "cutoff");
+    expect(cutoff?.note ?? "").not.toMatch(/has been told/i);
+    expect(cutoff?.note ?? "").not.toMatch(/everyone/i);
+  });
+
+  it("reports a manual announcement as accepted, delivery unverified — never as delivered", () => {
+    const view = buildClientView(
+      clientProjection({ lastUpdateHeadline: "Cutoff approved at CR-0310." }),
+    );
+    const comms = view.facts.find((f) => f.key === "cutoffCommunication");
+    expect(comms?.display.text).toBe("accepted — delivery unverified");
+    expect(comms?.note ?? "").not.toMatch(/delivered/i);
+  });
+
+  it("states plainly that delivery cannot be confirmed when no announcement was published", () => {
+    const view = buildClientView(clientProjection({ lastUpdateHeadline: null }));
+    const comms = view.facts.find((f) => f.key === "cutoffCommunication");
+    expect(comms?.display.text).toBe("no announcement recorded");
+    expect(comms?.note).toMatch(/cannot be confirmed/i);
+    expect(comms?.warning).toMatch(/cannot be confirmed/i);
+  });
+
+  it("has nothing to communicate when no cutoff is in force", () => {
+    const view = buildClientView(
+      clientProjection({ cutoffThrough: null, cutoffApprovedBy: null }),
+    );
+    const comms = view.facts.find((f) => f.key === "cutoffCommunication");
+    expect(comms?.display.text).toBe("not applicable");
+  });
+});

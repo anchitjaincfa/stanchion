@@ -16,8 +16,9 @@
 import { useMemo, useState } from "react";
 import type { InventoryState } from "../../../contracts/events";
 import type { ConsoleProjection } from "../../../contracts/projections";
+import { isMeasured } from "../../../kernel/ports/provenance";
 import { ActorProvider, useActor } from "../components/actor";
-import { Field, formatAge, Panel, Problem } from "../components/chrome";
+import { AbsenceChip, Field, formatAge, MetricFigure, Panel, Problem, ProvenanceChip } from "../components/chrome";
 import { ConnectionStrip, LiveOpsTopBar, PollDiagnostics } from "../components/nav";
 import { useCommand } from "../hooks/use-command";
 import { useConsolePoll } from "../hooks/use-console-poll";
@@ -28,6 +29,11 @@ import {
   validateInventoryCommand,
   type InventoryCommand,
 } from "../lib/inventory-transitions";
+import {
+  inventoryCountAgeMetric,
+  inventoryLotCountMetric,
+  inventoryStateMetric,
+} from "../lib/inventory-metrics";
 import { INVENTORY_STATE_COLOR, INVENTORY_STATE_ORDER } from "../lib/palette";
 import { readConsoleSnapshot } from "../lib/snapshot";
 import "../live-ops.css";
@@ -67,6 +73,10 @@ function InventoryBoard({ launchId }: { launchId: string }) {
 
   const lots = snapshot !== null ? snapshot.inventory.lots : [];
   const lot = lots.find((candidate) => candidate.lotId === lotId) ?? null;
+  const countAgeMetric =
+    snapshot !== null ? inventoryCountAgeMetric(snapshot.inventory, snapshot.throughSeq) : null;
+  const lotCountMetric =
+    snapshot !== null ? inventoryLotCountMetric(snapshot.inventory, snapshot.throughSeq) : null;
 
   const check = useMemo(() => {
     if (lot === null) return null;
@@ -144,7 +154,18 @@ function InventoryBoard({ launchId }: { launchId: string }) {
           <div className="lo-grid">
             <Panel
               title="By state"
-              sub={"count age " + formatAge(snapshot.inventory.countAgeSec)}
+              sub={
+                countAgeMetric !== null && isMeasured(countAgeMetric) ? (
+                  <>
+                    count age {formatAge(countAgeMetric.value)}{" "}
+                    <ProvenanceChip tag={countAgeMetric.provenance} />
+                  </>
+                ) : (
+                  <>
+                    count age <AbsenceChip reason="not measured" />
+                  </>
+                )
+              }
               className="lo-col-12"
             >
               <div className="lo-legend">
@@ -156,7 +177,7 @@ function InventoryBoard({ launchId }: { launchId: string }) {
                     />
                     <span className="lo-legend-label">{inventoryState}</span>
                     <span className="lo-legend-value">
-                      {String(snapshot.inventory.byState[inventoryState] ?? 0)}
+                      {String(snapshot.inventory.byState[inventoryState])}
                     </span>
                   </div>
                 ))}
@@ -180,16 +201,33 @@ function InventoryBoard({ launchId }: { launchId: string }) {
 
               <div className="lo-row">
                 {INVENTORY_STATE_ORDER.map((inventoryState) => (
-                  <div className="lo-fig" key={inventoryState}>
-                    <dt>{inventoryState}</dt>
-                    <dd className="is-small">{String(snapshot.inventory.byState[inventoryState] ?? 0)}</dd>
-                    <div className="lo-fig-meta">{INVENTORY_STATE_MEANING[inventoryState]}</div>
-                  </div>
+                  <MetricFigure
+                    key={inventoryState}
+                    label={inventoryState}
+                    metric={inventoryStateMetric(snapshot.inventory, inventoryState, snapshot.throughSeq)}
+                    format={(value) => String(value)}
+                    small
+                    hint={INVENTORY_STATE_MEANING[inventoryState]}
+                  />
                 ))}
               </div>
             </Panel>
 
-            <Panel title="Lots" sub={String(lots.length) + " lots"} className="lo-col-8">
+            <Panel
+              title="Lots"
+              sub={
+                lotCountMetric !== null && isMeasured(lotCountMetric) ? (
+                  <>
+                    {String(lotCountMetric.value)} lots{" "}
+                    <ProvenanceChip tag={lotCountMetric.provenance} />
+                  </>
+                ) : (
+                  <>
+                    {String(lots.length)} lots <AbsenceChip reason="not measured" />
+                  </>
+                )
+              }
+              className="lo-col-8">
               {lots.length === 0 ? (
                 <p className="lo-empty">No lots recorded.</p>
               ) : (

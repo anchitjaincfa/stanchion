@@ -199,6 +199,47 @@ describe("cursor hygiene", () => {
   });
 });
 
+describe("rawSnapshot", () => {
+  // CONFIRMED #6: a wrong-audience payload fails `readSnapshot`'s shape guard,
+  // and before this the reducer discarded it entirely on every resync — the
+  // station screen retried forever and never showed *why*. A caller with its
+  // own tripwire (the station audience-leak check) needs the raw payload.
+  it("keeps the raw payload from a reset even when it fails to parse", () => {
+    const badPayload = { launchId: "x", throughSeq: 5, ledger: { contiguousFirmThrough: "CR-1" } };
+    const after = applyPollResponse(
+      initialPollState<Snap>(),
+      { kind: "delta", delta: delta({ reset: true, snapshot: badPayload }) },
+      readSnapshot,
+    );
+    expect(after.snapshot).toBeNull();
+    expect(after.outcome).toBe("resync");
+    expect(after.rawSnapshot).toEqual(badPayload);
+  });
+
+  it("keeps the raw payload on an ordinary (non-reset) response that fails to parse", () => {
+    const badPayload = { nope: true };
+    const after = applyPollResponse(seeded(), { kind: "delta", delta: delta({ snapshot: badPayload }) }, readSnapshot);
+    // A valid snapshot from an earlier poll is not thrown away by a later
+    // response that fails to parse.
+    expect(after.snapshot).toEqual({ id: "a", throughSeq: 100 });
+    expect(after.rawSnapshot).toEqual(badPayload);
+  });
+
+  it("records a successfully parsed snapshot as its own raw payload", () => {
+    const after = seeded();
+    expect(after.rawSnapshot).toEqual({ id: "a", throughSeq: 100 });
+  });
+
+  it("clears the raw payload on a resync (cursor ahead)", () => {
+    const after = applyPollResponse(seeded(), { kind: "cursor_ahead" }, readSnapshot);
+    expect(after.rawSnapshot).toBeNull();
+  });
+
+  it("starts with no raw payload", () => {
+    expect(initialPollState<Snap>().rawSnapshot).toBeNull();
+  });
+});
+
 describe("normalizeConsoleResponse", () => {
   it("passes a well-formed envelope through", () => {
     const normalized = normalizeConsoleResponse(delta({ fromExclusive: 40 }), 40);

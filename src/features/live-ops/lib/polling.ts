@@ -58,6 +58,15 @@ export interface PollState<S> {
   readonly projectorVersion: number | null;
   readonly fixtureGeneration: number | null;
   readonly snapshot: S | null;
+  /**
+   * The last raw snapshot/change payload the server sent, kept even when
+   * `readSnapshot` rejected its shape. A shape rejection on its own just means
+   * "wait for a real one" — but a caller with its own tripwire (the station
+   * audience-leak check is the reason this field exists) needs the actual
+   * payload to inspect, not silence. Discarded back to `null` on a resync,
+   * since that state has nothing left to say about what the server sent.
+   */
+  readonly rawSnapshot: unknown;
   readonly throughSeq: number;
   readonly highWatermark: number;
   readonly caughtUp: boolean;
@@ -78,6 +87,7 @@ export function initialPollState<S>(): PollState<S> {
     projectorVersion: null,
     fixtureGeneration: null,
     snapshot: null,
+    rawSnapshot: null,
     throughSeq: 0,
     highWatermark: 0,
     caughtUp: false,
@@ -268,6 +278,16 @@ export function applyPollResponse<S>(
       : null;
   const incoming = fromSnapshot !== null ? fromSnapshot : fromLastChange;
 
+  // The raw payload behind `incoming`, kept even when it failed to parse — see
+  // `PollState.rawSnapshot`. Falls back to the last change entry so a caller's
+  // tripwire still has something to inspect when there was no `snapshot` field.
+  const rawCandidate: unknown =
+    delta.snapshot !== undefined
+      ? delta.snapshot
+      : delta.changes.length > 0
+        ? delta.changes[delta.changes.length - 1]
+        : undefined;
+
   const warnings: readonly string[] = collectWarnings(state, delta, mustDiscard, incoming);
 
   if (mustDiscard && incoming === null) {
@@ -278,6 +298,10 @@ export function applyPollResponse<S>(
           ? "Projector or fixture generation changed and no snapshot accompanied the reset."
           : "Server asked for a reset but sent no snapshot.",
       ),
+      // A resync clears everything else, but the payload that failed to parse
+      // is exactly what a tripwire (e.g. the station audience-leak check)
+      // needs to see — resyncing forever while never showing it is the bug.
+      rawSnapshot: rawCandidate !== undefined ? rawCandidate : null,
       warnings,
     };
   }
@@ -293,6 +317,7 @@ export function applyPollResponse<S>(
       projectorVersion: delta.projectorVersion,
       fixtureGeneration: delta.fixtureGeneration,
       snapshot: incoming,
+      rawSnapshot: rawCandidate !== undefined ? rawCandidate : null,
       throughSeq: delta.throughSeq,
       highWatermark: delta.highWatermark,
       caughtUp: delta.caughtUp,
@@ -316,6 +341,7 @@ export function applyPollResponse<S>(
     projectorVersion: delta.projectorVersion,
     fixtureGeneration: delta.fixtureGeneration,
     snapshot,
+    rawSnapshot: rawCandidate !== undefined ? rawCandidate : state.rawSnapshot,
     throughSeq: delta.throughSeq,
     highWatermark: delta.highWatermark,
     caughtUp: delta.caughtUp,
