@@ -1,0 +1,63 @@
+# Path ownership. Enforced by scripts/check-ownership.mjs in CI.
+# A candidate branch may touch exactly ONE workstream root, and never shared_frozen.
+owners:
+  runtime-data:
+    - "src/server/**"
+    - "src/runtime/**"
+    - "drizzle/**"
+    - "scripts/migrate.ts"
+    - "scripts/db-check.ts"
+    - "tests/runtime/**"
+  promise-engine:
+    - "src/features/promise/**"
+    - "tests/promise/**"
+  planning:
+    - "src/features/planning/**"
+    - "tests/planning/**"
+  workforce:
+    - "src/features/workforce/**"
+    - "tests/workforce/**"
+  live-ops:
+    - "src/features/live-ops/**"
+    - "tests/live-ops/**"
+  comms-evidence:
+    - "src/features/comms-evidence/**"
+    - "tests/comms-evidence/**"
+  after-action:
+    - "src/features/after-action/**"
+    - "tests/after-action/**"
+  platform-demo:
+    - "src/features/platform/**"
+    - "src/demo/**"
+    - "tests/conformance/**"
+    - "tests/e2e/**"
+
+# Only a deliberate contract revision may touch these.
+shared_frozen:
+  - ".github/**"
+  - "contracts/**"
+  - "docs/**"
+  - "package.json"
+  - "package-lock.json"
+  - "OWNERSHIP.yml"
+  - "src/app/**"
+  - "src/kernel/**"
+  - "src/ui/**"
+  - "src/styles/**"
+  - "scripts/check-ownership.mjs"
+  - "scripts/check-contracts.mjs"
+  - "tsconfig.json"
+  - "next.config.ts"
+  - "eslint.config.mjs"
+  - "postcss.config.mjs"
+
+forbidden_patterns:
+  - pattern: "Date\\.now\\(\\)"
+    reason: "Use the injected Clock port. Direct time breaks determinism and golden tests."
+    appliesTo: ["src/features/**", "src/server/**"]
+  - pattern: "Math\\.random\\(\\)"
+    reason: "Use the injected IdFactory port."
+    appliesTo: ["src/features/**", "src/server/**"]
+  - pattern: "from \"@/features/(?!\\{OWN\\})"
+    reason: "Cross-feature deep imports are forbidden. Go through contracts and the kernel ports."
+    appliesTo: ["src/features/**"]
