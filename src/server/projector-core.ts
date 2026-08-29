@@ -669,12 +669,30 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
 
     case "InventoryWithdrawn": {
       // Withdrawal is never a reversal: the units change state, the event stands.
+      //
+      // Free stock is consumed first and reserved stock last, because taking a
+      // unit that is already promised is what turns a withdrawal into a broken
+      // promise. Reserved is still reachable - a large enough hold has to reach
+      // it - and that is precisely what puts the affected promises at risk.
       const lotId = str(p, "lotId");
       const units = num(p, "units");
-      const fromSaleable = Math.min(units, unitsInState(base.lots.filter((l) => l.lotId === lotId), "saleable"));
-      let lots = moveUnits(base.lots, lotId, fromSaleable, "saleable", "withdrawn");
-      if (units > fromSaleable) {
-        lots = moveUnits(lots, lotId, units - fromSaleable, "inspected", "withdrawn");
+      const order: InventoryState[] = [
+        "saleable",
+        "inspected",
+        "received",
+        "held",
+        "staff_allocated",
+        "reserved",
+      ];
+      let lots = base.lots;
+      let remaining = units;
+      for (const from of order) {
+        if (remaining <= 0) break;
+        const available = unitsInState(lots.filter((l) => l.lotId === lotId), from);
+        const take = Math.min(remaining, available);
+        if (take <= 0) continue;
+        lots = moveUnits(lots, lotId, take, from, "withdrawn");
+        remaining -= take;
       }
       return { ...base, lots };
     }

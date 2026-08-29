@@ -238,6 +238,21 @@ export function generateFixture(): readonly FixtureEvent[] {
       expectedUnits: EXPECTED_UNITS,
       expectedAttendance: 700,
       variantId: VARIANT_ID,
+      // The ledger needs a configured service rate before it will call anything
+      // firm. Without one it reports remaining capacity as unavailable and
+      // refuses every promise - correct behaviour, but it makes the fixture
+      // look empty. These are planning inputs tagged ESTIMATE, not measurements.
+      throughput: {
+        closeCushionMin: 15,
+        stations: [
+          {
+            id: "entry",
+            label: "Melrose entry, two scan lanes",
+            mandatory: true,
+            lowerBoundPerMin: 5,
+          },
+        ],
+      },
     },
   });
 
