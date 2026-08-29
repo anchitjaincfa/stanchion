@@ -10,7 +10,8 @@
  * publication does not create a second one and the golden fixture replays
  * identically. No Math.random, no Date.now.
  */
-import type { CommandEnvelope, CommandPayloads, CommandType } from "../../contracts/commands";
+import type { CommandPayloads, CommandType } from "../../contracts/commands";
+import type { CommandEnvelope } from "../../kernel/ports/command-bus";
 import type { CrewRoster, ReadinessGateSpec, StaffingRequirement } from "./model";
 
 /** FNV-1a. Small, deterministic and adequate for an idempotency discriminator. */
