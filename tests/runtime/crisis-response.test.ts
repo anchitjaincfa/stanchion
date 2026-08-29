@@ -34,6 +34,8 @@ const FULL_POLICY: PolicySnapshot = {
   promiseGracePeriodMin: 20,
   publicRules: ["One per person.", "ID required."],
   signageLines: ["Line starts here."],
+  allowedVariants: ["og-black"],
+  freeVariantChoice: false,
 };
 
 function findEvent(events: ReturnType<typeof buildCrisisResponseEvents>, type: string) {
@@ -54,6 +56,25 @@ describe("policySnapshotFromEvents", () => {
     ]);
     expect(snapshot?.perPersonLimit).toBe(2);
     expect(snapshot?.promiseGracePeriodMin).toBe(20);
+  });
+
+  it("distinguishes 'no variant restriction published' from an explicit empty list", () => {
+    const noRestriction = policySnapshotFromEvents([
+      { type: "PolicyVersionPublished", payload: { version: 1 } },
+    ]);
+    expect(noRestriction?.allowedVariants).toBeNull();
+
+    const restricted = policySnapshotFromEvents([
+      { type: "PolicyVersionPublished", payload: { version: 1, allowedVariants: ["og-black", "og-white"] } },
+    ]);
+    expect(restricted?.allowedVariants).toEqual(["og-black", "og-white"]);
+  });
+
+  it("freeVariantChoice is undefined (not forced false) when never explicitly published", () => {
+    const snapshot = policySnapshotFromEvents([
+      { type: "PolicyVersionPublished", payload: { version: 1, allowedVariants: ["og-black", "og-white"] } },
+    ]);
+    expect(snapshot?.freeVariantChoice).toBeUndefined();
   });
 });
 
@@ -100,6 +121,24 @@ describe("buildCrisisResponseEvents", () => {
     expect(p.promiseGracePeriodMin).toBe(FULL_POLICY.promiseGracePeriodMin);
     expect(p.publicRules).toEqual(FULL_POLICY.publicRules);
     expect(p.signageLines).toEqual(FULL_POLICY.signageLines);
+    // The field the task named explicitly: a variant restriction must survive
+    // a crisis response, not silently reopen into unrestricted choice.
+    expect(p.allowedVariants).toEqual(FULL_POLICY.allowedVariants);
+    expect(p.freeVariantChoice).toBe(FULL_POLICY.freeVariantChoice);
+  });
+
+  it("never fabricates freeVariantChoice: omits the key when the prior policy never set it", () => {
+    const noExplicitChoice: PolicySnapshot = { ...FULL_POLICY, freeVariantChoice: undefined };
+    const events = buildCrisisResponseEvents(input, noExplicitChoice, ctx());
+    const published = findEvent(events, "PolicyVersionPublished");
+    expect(published?.payload).not.toHaveProperty("freeVariantChoice");
+  });
+
+  it("no restriction published carries forward as null, not an invented empty list", () => {
+    const unrestricted: PolicySnapshot = { ...FULL_POLICY, allowedVariants: null };
+    const events = buildCrisisResponseEvents(input, unrestricted, ctx());
+    const published = findEvent(events, "PolicyVersionPublished");
+    expect(published?.payload.allowedVariants).toBeNull();
   });
 
   it("a policy with a zero grace period is carried forward as zero, not silently defaulted elsewhere", () => {

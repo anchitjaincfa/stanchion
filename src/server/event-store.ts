@@ -58,6 +58,10 @@ export interface LaunchBootstrap {
   readonly closesAt: string | null;
 }
 
+export type PlanOutcome =
+  | { readonly ok: true; readonly events: readonly DraftEvent[] }
+  | { readonly ok: false; readonly error: CommandFailure };
+
 export interface AppendInput {
   readonly tenantId: string;
   readonly launchId: string;
@@ -68,7 +72,19 @@ export interface AppendInput {
   readonly actorRole: string;
   /** From the Clock port. Used as recordedAt and as the projection's `now`. */
   readonly nowIso: string;
-  readonly events: readonly DraftEvent[];
+  /** Mutually exclusive with `plan` -- exactly one is supplied. */
+  readonly events?: readonly DraftEvent[];
+  /**
+   * For a command whose event CONTENT depends on current stream state (only
+   * `IssuePromise` today: it must plan through the promise ledger and can only
+   * accept a planner-matching intent -- CONFIRMED #1). Runs AFTER the
+   * per-launch row lock is acquired and BEFORE any sequence is allocated,
+   * given the fully caught-up event stream read through the SAME transaction
+   * that holds the lock, so no concurrent append can be missed or raced.
+   * Returning `ok: false` aborts before any sequence is consumed -- refusing
+   * the command costs nothing in the stream's sequence space.
+   */
+  readonly plan?: (events: readonly OperationalEvent[]) => PlanOutcome;
   /** Present only for CreateLaunch, which has to create the stream it appends to. */
   readonly bootstrap?: LaunchBootstrap;
 }
@@ -364,12 +380,31 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
     return { ok: false, error: { code: "INTERNAL", message: errorMessage(err) } };
   }
 
-  const gaps = authorityGapsIn(input.events);
-  if (gaps.length > 0) {
+  if (input.events === undefined && input.plan === undefined) {
     return {
       ok: false,
-      error: { code: "UNAUTHORIZED", message: gaps.join("; ") },
+      error: { code: "VALIDATION_FAILED", message: "appendEvents requires either events or plan." },
     };
+  }
+  if (input.events !== undefined && input.plan !== undefined) {
+    return {
+      ok: false,
+      error: { code: "VALIDATION_FAILED", message: "appendEvents accepts either events or plan, not both." },
+    };
+  }
+
+  // Authority is checked against whatever `events` was supplied up front; a
+  // `plan`-based command's events are not known yet and are checked again
+  // once the planner has run, inside the transaction, before they are ever
+  // written.
+  if (input.events !== undefined) {
+    const gaps = authorityGapsIn(input.events);
+    if (gaps.length > 0) {
+      return {
+        ok: false,
+        error: { code: "UNAUTHORIZED", message: gaps.join("; ") },
+      };
+    }
   }
 
   let outcome: AppendOutcome = {
@@ -412,16 +447,9 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
         return;
       }
 
-      const count = input.events.length;
-      if (count === 0) {
-        outcome = {
-          ok: false,
-          error: { code: "VALIDATION_FAILED", message: "A command must emit at least one event." },
-        };
-        return;
-      }
-
       // CreateLaunch has to create the stream it is about to append to.
+      // (Never combined with `plan`: nothing plans against a stream that does
+      // not exist yet.)
       const bootstrap = input.bootstrap;
       if (bootstrap !== undefined) {
         await tx`
@@ -442,8 +470,66 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
         `;
       }
 
-      // 2. Allocate a contiguous block of sequences. This row lock serialises
-      //    every concurrent append on this launch.
+      let draftEvents: readonly DraftEvent[];
+      if (input.plan === undefined) {
+        draftEvents = input.events ?? [];
+      } else {
+        // 2a. Take the per-launch row lock BEFORE reading state, so the
+        // planner sees a fully caught-up, race-free view: no concurrent
+        // append (which itself needs this same row) can land between the
+        // read and the decision. `for update` locks without yet knowing how
+        // many sequences the plan will consume.
+        const locked = await tx<AllocRow[]>`
+          select last_seq, fixture_generation
+            from stanchion.launch_stream
+           where tenant_id = ${input.tenantId} and launch_id = ${input.launchId}
+           for update
+        `;
+        if (locked.length === 0) {
+          outcome = {
+            ok: false,
+            error: {
+              code: "PRECONDITION_FAILED",
+              message: "Launch " + input.launchId + " does not exist for this tenant.",
+            },
+          };
+          return;
+        }
+        const priorRows = await tx<EventRow[]>`
+          select seq, type, schema_version, occurred_at, recorded_at, actor_id,
+                 actor_role, approved_by, authority, reason, payload
+            from stanchion.operational_event
+           where tenant_id = ${input.tenantId} and launch_id = ${input.launchId}
+           order by seq asc
+        `;
+        const priorEvents = rowsToEvents(input.tenantId, input.launchId, priorRows);
+        const planned = input.plan(priorEvents);
+        if (!planned.ok) {
+          outcome = { ok: false, error: planned.error };
+          return;
+        }
+        draftEvents = planned.events;
+
+        const gaps = authorityGapsIn(draftEvents);
+        if (gaps.length > 0) {
+          outcome = { ok: false, error: { code: "UNAUTHORIZED", message: gaps.join("; ") } };
+          return;
+        }
+      }
+
+      const count = draftEvents.length;
+      if (count === 0) {
+        outcome = {
+          ok: false,
+          error: { code: "VALIDATION_FAILED", message: "A command must emit at least one event." },
+        };
+        return;
+      }
+
+      // 2b. Allocate a contiguous block of sequences. For the plain `events`
+      // path this row lock IS the serialisation point (identical to before);
+      // for the `plan` path the row is already locked above and this simply
+      // records how many sequences the plan actually consumed.
       const alloc = await tx<AllocRow[]>`
         update stanchion.launch_stream
            set last_seq = last_seq + ${count}
@@ -466,7 +552,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
 
       // 3. Insert the events, each individually sequenced.
       for (let i = 0; i < count; i += 1) {
-        const draft = input.events[i];
+        const draft = draftEvents[i];
         const seq = priorSeq + 1 + i;
         await tx`
           insert into stanchion.operational_event
@@ -537,7 +623,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
 
       // 6. Record the idempotency key last, so it can only exist if everything
       //    above succeeded.
-      const emitted = input.events.map((e) => e.type);
+      const emitted = draftEvents.map((e) => e.type);
       await tx`
         insert into stanchion.command_idempotency
           (tenant_id, launch_id, key, command_type, request_hash, through_seq, emitted)
