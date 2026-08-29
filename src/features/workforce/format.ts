@@ -36,8 +36,7 @@ export function ratioLabel(perAttendees: number): string {
 
 export function signedMinutes(value: number): string {
   if (value === 0) return "on time";
-  const suffix = value === 1 || value === -1 ? " min" : " min";
-  return (value > 0 ? "+" : "") + String(value) + suffix;
+  return (value > 0 ? "+" : "") + String(value) + " min";
 }
 
 export function hoursLabel(value: number): string {

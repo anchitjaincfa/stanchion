@@ -76,11 +76,17 @@ export function unresolvedBlockingRisks(rows: readonly RiskRow[]): readonly Risk
   return rows.filter(isUnresolvedBlockingRisk);
 }
 
+interface GateState {
+  satisfied: boolean;
+  reasons: string[];
+  derived: boolean;
+}
+
 function baseSatisfaction(
   gate: ReadinessGateSpec,
   hasBlockingRisk: boolean,
   staffingShort: boolean,
-): { satisfied: boolean; reasons: string[]; derived: boolean } {
+): GateState {
   if (gate.kind === "blocking_risks") {
     return {
       satisfied: !hasBlockingRisk,
@@ -113,61 +119,76 @@ function baseSatisfaction(
   };
 }
 
+const UNVISITED = 0;
+const IN_PROGRESS = 1;
+
 /**
- * Resolve `blockedBy` to a fixed point. A gate is satisfied only if its own
- * condition holds AND every gate it depends on is satisfied. Anything still
- * oscillating after one pass per gate is a cycle and is reported as unsatisfied
- * rather than guessed at.
+ * Resolve `blockedBy` by depth-first search, taking the LEAST fixed point.
+ *
+ * A mutual dependency is not two satisfied gates that happen to agree; it is a
+ * graph nobody can vouch for. Resolving it optimistically would let two gates
+ * hold each other up and report green, so a cycle is reported as unmet and named
+ * as a cycle.
  */
 export function evaluateReadiness(input: ReadinessInput): ReadinessEvaluation {
   const openRisks = unresolvedBlockingRisks(input.riskRows);
   const hasBlockingRisk = openRisks.length > 0;
   const staffingShort = input.coverage.totalShortfall > 0;
 
-  const known = new Set(input.gates.map((gate) => gate.id));
-  const state = new Map<string, { satisfied: boolean; reasons: string[]; derived: boolean }>();
+  const byId = new Map<string, ReadinessGateSpec>();
+  const state = new Map<string, GateState>();
   for (const gate of input.gates) {
+    byId.set(gate.id, gate);
     state.set(gate.id, baseSatisfaction(gate, hasBlockingRisk, staffingShort));
   }
 
+  const colour = new Map<string, number>();
+  const settled = new Map<string, boolean>();
   const cycleGateIds = new Set<string>();
-  let changed = true;
-  let passes = 0;
-  const maxPasses = input.gates.length + 1;
 
-  while (changed && passes < maxPasses) {
-    changed = false;
-    passes += 1;
-    for (const gate of input.gates) {
-      const current = state.get(gate.id);
-      if (current === undefined) continue;
-      if (!current.satisfied) continue;
-      for (const dependencyId of gate.blockedBy) {
-        if (!known.has(dependencyId)) {
-          current.satisfied = false;
-          current.reasons = [...current.reasons, "Depends on unknown gate " + dependencyId + "."];
-          changed = true;
-          break;
-        }
-        const dependency = state.get(dependencyId);
-        if (dependency !== undefined && !dependency.satisfied) {
-          current.satisfied = false;
-          current.reasons = [...current.reasons, "Blocked by " + dependencyId + "."];
-          changed = true;
-          break;
-        }
+  function resolve(id: string): boolean {
+    const already = settled.get(id);
+    if (already !== undefined) return already;
+    if (colour.get(id) === IN_PROGRESS) {
+      cycleGateIds.add(id);
+      return false;
+    }
+    const gate = byId.get(id);
+    const own = state.get(id);
+    if (gate === undefined || own === undefined) return false;
+
+    colour.set(id, IN_PROGRESS);
+    let ok = own.satisfied;
+    for (const dependencyId of gate.blockedBy) {
+      if (!byId.has(dependencyId)) {
+        own.reasons.push("Depends on unknown gate " + dependencyId + ".");
+        ok = false;
+        continue;
+      }
+      if (!resolve(dependencyId)) {
+        own.reasons.push("Blocked by " + dependencyId + ".");
+        ok = false;
       }
     }
+    if (cycleGateIds.has(id)) {
+      own.reasons.push("These gates depend on each other in a cycle, so none of them can be met.");
+      ok = false;
+    }
+    colour.set(id, UNVISITED);
+    own.satisfied = ok;
+    settled.set(id, ok);
+    return ok;
   }
 
-  if (changed) {
-    for (const gate of input.gates) {
-      const current = state.get(gate.id);
-      if (current !== undefined && current.satisfied && gate.blockedBy.length > 0) {
-        current.satisfied = false;
-        current.reasons = [...current.reasons, "Gate dependencies did not settle; treated as unmet."];
-        cycleGateIds.add(gate.id);
-      }
+  for (const gate of input.gates) resolve(gate.id);
+
+  // A cycle is discovered part-way through the first walk, so any member that
+  // settled before the cycle was known is re-marked here.
+  for (const id of cycleGateIds) {
+    const own = state.get(id);
+    if (own !== undefined && own.satisfied) {
+      own.satisfied = false;
+      own.reasons.push("These gates depend on each other in a cycle, so none of them can be met.");
     }
   }
 
@@ -202,19 +223,20 @@ export function evaluateReadiness(input: ReadinessInput): ReadinessEvaluation {
   }
 
   for (const gate of gates) {
-    if (gate.blocking && !gate.satisfied && !gate.derived) {
-      blockers.push({
-        kind: "unsatisfied_gate",
-        label: gate.label,
-        detail: gate.reasons.join(" "),
-        owner: gate.owner,
-      });
-    }
     if (cycleGateIds.has(gate.id)) {
       blockers.push({
         kind: "gate_dependency_cycle",
         label: gate.label,
         detail: "This gate sits in a dependency cycle and cannot be resolved automatically.",
+        owner: gate.owner,
+      });
+      continue;
+    }
+    if (gate.blocking && !gate.satisfied && !gate.derived) {
+      blockers.push({
+        kind: "unsatisfied_gate",
+        label: gate.label,
+        detail: gate.reasons.join(" "),
         owner: gate.owner,
       });
     }
