@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+/*
+ * Tailwind is present for utility work inside feature components. The product
+ * chrome is driven by the frozen tokens in src/styles/tokens.css rather than a
+ * utility soup, because state colours here carry operational meaning.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #0b0d10;
+  color: #e8ecf1;
+}
