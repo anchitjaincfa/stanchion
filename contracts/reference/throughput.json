@@ -1,0 +1,24 @@
+{
+  "$comment": "Entry throughput by check-in method. Drives the Little's Law wait calculator. All figures are planning ranges, never exact ETAs.",
+  "verifiedAsOf": "2026-08-29",
+  "model": {
+    "law": "Little's Law: L = lambda * W",
+    "provenance": "STANDARD",
+    "caveat": "Steady-state approximation. It breaks down during a doors-open pulse. Stanchion evaluates it in 5-minute buckets and always reports a RANGE."
+  },
+  "methods": [
+    { "id": "manual_visual_check", "label": "Manual visual ticket check", "peoplePerMinuteLow": 5, "peoplePerMinuteHigh": 6, "bestCaseHigh": 10, "provenance": "INDUSTRY-PRACTICE", "source": "ticketing industry guidance" },
+    { "id": "qr_handheld_scan", "label": "QR / barcode handheld scan", "peoplePerMinuteLow": 10, "peoplePerMinuteHigh": 20, "secondsPerScanLow": 3, "secondsPerScanHigh": 6, "provenance": "INDUSTRY-PRACTICE" },
+    { "id": "turnstile_barcode", "label": "Turnstile + barcode scanner", "peoplePerMinuteLow": 20, "peoplePerMinuteHigh": 25, "provenance": "INDUSTRY-PRACTICE" },
+    { "id": "rfid_wristband_tap", "label": "RFID wristband tap", "peoplePerMinuteLow": 15, "peoplePerMinuteHigh": 25, "provenance": "INDUSTRY-PRACTICE" },
+    { "id": "automated_speed_gate", "label": "Automated speed gate", "peoplePerMinuteLow": 45, "peoplePerMinuteHigh": 50, "provenance": "INDUSTRY-PRACTICE" },
+    { "id": "bag_check_magnetometer", "label": "Bag check + magnetometer (TSA-style)", "peoplePerMinuteLow": 2.75, "peoplePerMinuteHigh": 3.3, "provenance": "STANDARD", "source": "GAO-07-299, 165-200 passengers/hour/lane", "isBottleneckFloor": true, "note": "Whenever a bag check exists anywhere in the path, this is the binding constraint. Compute it separately and use the bottleneck." }
+  ],
+  "observedRatePolicy": {
+    "rule": "rate = min(configured_lower_bound_rate, p20 of the last six valid 5-minute observed buckets)",
+    "minimumBuckets": 3,
+    "fallback": "If fewer than three valid observed buckets exist, use the configured lower-bound rate.",
+    "provenance": "ESTIMATE"
+  },
+  "closeCushionMinutes": { "value": 15, "provenance": "ESTIMATE", "configurable": true }
+}

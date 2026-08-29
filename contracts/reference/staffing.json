@@ -1,0 +1,50 @@
+{
+  "$comment": "Crew roles and coverage guidance. Ratios are a SUGGESTED RANGE requiring human sign-off — never a computed headcount.",
+  "verifiedAsOf": "2026-08-29",
+  "roles": [
+    { "id": "crowd_manager", "label": "Crowd Manager", "safetyRole": true, "description": "NFPA-defined role: evacuation procedures, capacity monitoring, incident escalation. Legally distinct from a brand ambassador even where duties look similar." },
+    { "id": "line_captain", "label": "Line Captain", "safetyRole": false, "description": "Oversees on-the-ground crew, manages breaks, first escalation point above line staff." },
+    { "id": "check_in", "label": "Check-in / Registration", "safetyRole": false, "description": "Credential issue and scan, access control. Throughput of this role is an operational metric." },
+    { "id": "brand_ambassador", "label": "Brand Ambassador", "safetyRole": false, "description": "Public-facing brand engagement, demos, messaging. A marketing role, not a safety role." },
+    { "id": "greeter", "label": "Greeter / Host", "safetyRole": false, "description": "First point of contact; welcomes and directs." },
+    { "id": "security", "label": "Security", "safetyRole": true, "description": "State-licensed guard or off-duty police. Access enforcement, de-escalation, physical incident response." },
+    { "id": "runner", "label": "Runner", "safetyRole": false },
+    { "id": "medic", "label": "Medic", "safetyRole": true },
+    { "id": "media", "label": "Media / Capture", "safetyRole": false }
+  ],
+  "crowdManagerRequirement": {
+    "provenance": "STANDARD",
+    "source": "NFPA 101 §12.7.6 / §13.7.6",
+    "ratio": { "managers": 1, "perOccupants": 250 },
+    "minimumTrigger": "Required once occupant load exceeds 250. Minimum 1 trained crowd manager for indoor assembly with 50 or more people present.",
+    "note": "This is a fire/life-safety requirement, legally distinct from private security staffing."
+  },
+  "securityRatioGuidance": {
+    "provenance": "INDUSTRY-PRACTICE",
+    "requiresHumanSignOff": true,
+    "caveat": "These are starting points from security-industry sources, NOT law and NOT a substitute for a formal risk assessment. Stanchion presents a range; a named person must sign off on the actual number.",
+    "bands": [
+      { "risk": "low", "description": "Calm, seated, daytime, no alcohol", "guardsPerAttendees": 100 },
+      { "risk": "moderate", "description": "Standard activation", "guardsPerAttendeesLow": 100, "guardsPerAttendeesHigh": 50 },
+      { "risk": "elevated", "description": "Standing, late night, bar service", "guardsPerAttendees": 50 },
+      { "risk": "high", "description": "Concerts, festivals, rallies, hyped drops", "guardsPerAttendeesLow": 50, "guardsPerAttendeesHigh": 25 },
+      { "risk": "very_high", "description": "Very high profile", "guardsPerAttendeesLow": 20, "guardsPerAttendeesHigh": 10 }
+    ]
+  },
+  "guardLicensing": [
+    { "state": "NY", "credential": "NYS DOS Security Guard Registration Card", "provenance": "STATUTE", "requirements": "8-hour pre-assignment course; 16-hour on-the-job training within 90 days of hire; 8-hour annual in-service. Renews every 2 years." },
+    { "state": "CA", "credential": "BSIS Guard Card", "provenance": "STATUTE", "requirements": "Age 18+, DOJ/FBI background check, Power to Arrest training, then 32 further hours within 6 months (16 in the first 30 days)." },
+    { "state": "IL", "credential": "PERC card", "provenance": "UNVERIFIED", "requirements": "Not verified in research. Confirm with the Illinois Department of Financial and Professional Regulation." },
+    { "state": "FL", "credential": "Class D Security Officer licence", "provenance": "UNVERIFIED", "requirements": "Not verified in research. Confirm with the Florida Department of Agriculture and Consumer Services." }
+  ],
+  "dayRates": {
+    "provenance": "ESTIMATE",
+    "source": "staffing-agency published guidance, 2026",
+    "brandAmbassadorHourlyLow": 25,
+    "brandAmbassadorHourlyHigh": 60,
+    "specialisedHourlyLow": 50,
+    "specialisedHourlyHigh": 100,
+    "teamLeadPremiumPct": 25,
+    "note": "Staffing is typically the largest single line item on an activation, roughly $15K-$40K."
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "$comment": "Crowd density and occupancy reference. Every entry carries provenance. Never blend methods into an average — the operator selects one method explicitly per segment.",
+  "verifiedAsOf": "2026-08-29",
+  "methods": {
+    "still_persons_per_sq_m": {
+      "label": "Still (persons/m²)",
+      "provenance": "STANDARD",
+      "source": "Prof. G. Keith Still, crowd science — gkstill.com",
+      "unit": "persons_per_sq_m",
+      "bands": [
+        { "value": 2.0, "label": "Static crowd guidance limit", "state": "open", "note": "UK guidance assessment limit for static/standing crowds." },
+        { "value": 2.5, "label": "Critical density", "state": "constrained", "note": "Between 2 and 3 p/m² flow rate begins to FALL as density rises. This inversion is the key operational fact." },
+        { "value": 4.0, "label": "Moving queue upper guidance", "state": "constrained", "note": "Upper guidance figure for a moving queueing system." },
+        { "value": 4.7, "label": "Green Guide standing terrace max", "state": "hold", "note": "UK Guide to Safety at Sports Grounds max for a fully-equipped standing viewing terrace." },
+        { "value": 5.0, "label": "Practical upper limit", "state": "hold", "note": "Practical upper limit for standing/viewing areas." },
+        { "value": 5.5, "label": "High risk — crush region", "state": "evacuate", "note": "Flagged HIGH RISK in Still's work; progressive crowd collapse risk." }
+      ]
+    },
+    "fruin_sq_ft_per_person": {
+      "label": "Fruin (ft²/person)",
+      "provenance": "STANDARD",
+      "source": "J.J. Fruin, pedestrian queuing level-of-service, TRB 1971",
+      "unit": "sq_ft_per_person",
+      "note": "Fruin's formal A–F level-of-service letter grades were NOT verified in research and are deliberately absent. Do not render letter grades.",
+      "bands": [
+        { "value": 20, "label": "Free movement", "state": "open" },
+        { "value": 10, "label": "Movement on an excuse-me basis", "state": "open" },
+        { "value": 7, "label": "Restricted, shuffling movement", "state": "constrained" },
+        { "value": 5, "label": "Standing without touching; little movement", "state": "constrained" },
+        { "value": 3, "label": "Involuntary body contact begins", "state": "hold" },
+        { "value": 2, "label": "Potentially dangerous crowd forces begin", "state": "evacuate" },
+        { "value": 1.5, "label": "Individual control of movement impossible", "state": "evacuate" }
+      ]
+    },
+    "nfpa_occupant_load": {
+      "label": "NFPA 101 occupant load factor",
+      "provenance": "STANDARD",
+      "source": "NFPA 101 Life Safety Code, Table 7.3.1.2",
+      "unit": "sq_ft_per_person",
+      "factors": [
+        { "use": "assembly_concentrated_standing_queuing", "value": 7, "basis": "net", "provenance": "STANDARD" },
+        { "use": "assembly_less_concentrated_tables_chairs", "value": 15, "basis": "net", "provenance": "STANDARD" },
+        { "use": "business", "value": 150, "basis": "gross", "provenance": "STANDARD" },
+        { "use": "mercantile_street_floor", "value": 30, "basis": "gross", "provenance": "INDUSTRY-PRACTICE", "caveat": "Commonly cited as 30 gross ft²/person but NOT re-verified against the primary table text. Confirm with the authority having jurisdiction." }
+      ]
+    }
+  },
+  "planningDefaults": {
+    "standingQueueSqFtPerPerson": { "value": 8, "provenance": "INDUSTRY-PRACTICE", "note": "Common event-capacity planning figure." },
+    "singleFileLinearFtPerPerson": { "value": 1.5, "provenance": "INDUSTRY-PRACTICE" },
+    "accessibleLaneMinWidthInches": { "value": 36, "provenance": "INDUSTRY-PRACTICE", "caveat": "Sourced to ADA-compliance vendor guidance, NOT verified as ADA Standards text. Configurable. Never present as statute." }
+  },
+  "zoneStates": [
+    { "state": "open", "label": "Open", "meaning": "Normal flow. No intervention." },
+    { "state": "constrained", "label": "Constrained", "meaning": "Flow degrading. Meter entry; brief the line." },
+    { "state": "hold", "label": "Hold", "meaning": "Stop admitting into this zone until density falls." },
+    { "state": "evacuate", "label": "Evacuate", "meaning": "Clear the zone. Escalate to authorities." }
+  ],
+  "zoneStateNote": "Zone state is an operator judgement recorded with actor, authority and reason. The density bands above are shown as EDUCATION alongside the choice. Stanchion does not measure density and does not ask staff to eyeball persons/m² as if it were instrumentation."
+}
