@@ -4,16 +4,21 @@
  * The append path projects incrementally, but a demo reset writes 473 events in
  * bulk and then has nothing materialised. This walks the stream once, writing a
  * snapshot on each SNAPSHOT_EVERY boundary so "state as of N" stays a bounded
- * replay afterwards, and writes the current projection for every audience class.
+ * replay afterwards, then writes the current projection for every audience class.
+ *
+ * It reads the events THROUGH the caller's transaction rather than through the
+ * pool. Rows inserted by an uncommitted reset are invisible to a second
+ * connection, so a pooled read here would rebuild from an empty stream and
+ * silently produce a launch with events and no projections.
  */
 import { PROJECTOR_VERSION } from "@/contracts/projections";
-import type { OperationalEvent } from "@/contracts/events";
+import type { EventType, OperationalEvent } from "@/contracts/events";
 import { AUDIENCE_CLASSES, assertClientSafe, narrowFor } from "./audience";
 import { SNAPSHOT_EVERY } from "./config";
 import { buildStationContext, project } from "./projector";
-import { CANONICAL_STATION, loadEvents, toEvidence } from "./event-store";
+import { CANONICAL_STATION, toEvidence } from "./event-store";
 
-type Tx = {
+export type Tx = {
   unsafe: (text: string, params?: readonly unknown[]) => Promise<unknown>;
 };
 
@@ -21,12 +26,39 @@ function jsonText(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
+function str(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function iso(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return typeof value === "string" ? value : new Date(0).toISOString();
+}
+
+function toEvent(tenantId: string, launchId: string, row: Record<string, unknown>): OperationalEvent {
+  const payload = row.payload;
+  return {
+    seq: Number(row.seq ?? 0),
+    tenantId,
+    launchId,
+    type: str(row.type) as EventType,
+    schemaVersion: Number(row.schema_version ?? 1),
+    occurredAt: iso(row.occurred_at),
+    recordedAt: iso(row.recorded_at),
+    actorId: str(row.actor_id),
+    actorRole: str(row.actor_role),
+    approvedBy: typeof row.approved_by === "string" ? row.approved_by : undefined,
+    authority: typeof row.authority === "string" ? row.authority : undefined,
+    reason: typeof row.reason === "string" ? row.reason : undefined,
+    payload: (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>,
+  };
+}
+
 export interface RebuildInput {
   readonly tenantId: string;
   readonly launchId: string;
   readonly nowIso: string;
   readonly fixtureGeneration: number;
-  readonly events?: readonly OperationalEvent[];
 }
 
 export interface RebuildOutcome {
@@ -35,17 +67,21 @@ export interface RebuildOutcome {
   readonly snapshots: number;
 }
 
-export async function rebuildProjections(
-  tx: Tx,
-  input: RebuildInput,
-): Promise<RebuildOutcome> {
-  const events = input.events ?? (await loadEvents(input.tenantId, input.launchId));
+export async function rebuildProjections(tx: Tx, input: RebuildInput): Promise<RebuildOutcome> {
+  const rows = (await tx.unsafe(
+    `select seq, type, schema_version, occurred_at, recorded_at, actor_id,
+            actor_role, approved_by, authority, reason, payload
+       from stanchion.operational_event
+      where tenant_id = $1 and launch_id = $2
+      order by seq asc`,
+    [input.tenantId, input.launchId],
+  )) as Record<string, unknown>[];
+
+  const events: OperationalEvent[] = rows.map((r) => toEvent(input.tenantId, input.launchId, r));
   if (events.length === 0) {
     return { throughSeq: 0, eventCount: 0, snapshots: 0 };
   }
 
-  // Snapshots first, walking the stream in order. Each boundary snapshot holds
-  // the console state as of exactly that sequence.
   let snapshots = 0;
   let lastBoundary = 0;
   for (let i = 0; i < events.length; i += 1) {
@@ -53,9 +89,8 @@ export async function rebuildProjections(
     if (event === undefined) continue;
     const seq = event.seq;
     if (Math.floor(seq / SNAPSHOT_EVERY) > Math.floor(lastBoundary / SNAPSHOT_EVERY)) {
-      const upTo = events.slice(0, i + 1);
       const projectedAt = project({
-        events: upTo,
+        events: events.slice(0, i + 1),
         nowIso: input.nowIso,
         fixtureGeneration: input.fixtureGeneration,
       });
@@ -82,8 +117,8 @@ export async function rebuildProjections(
 
   for (const audience of AUDIENCE_CLASSES) {
     const payload = narrowFor(audience, { console: projected.console, station, evidence });
-    // Same guard the append path uses: a leak rolls the transaction back rather
-    // than reaching a browser.
+    // The same guard the append path uses: a leak rolls the transaction back
+    // rather than reaching a browser.
     if (audience === "client") assertClientSafe(payload);
     await tx.unsafe(
       `insert into stanchion.launch_projection_current
