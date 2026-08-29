@@ -155,3 +155,24 @@ export function resolveAudience(role: Role, requested: string | null): AudienceC
   }
   return null;
 }
+
+/**
+ * The requested-audience query param, read defensively.
+ *
+ * The canonical param is `audience`. Some clients (the station phone, at
+ * least historically) instead send `view=station` -- a legacy alias for the
+ * same request. Both name the AUDIENCE the caller wants; neither is trusted
+ * on its own. `resolveAudience` still enforces that a session may only ever
+ * receive its own audience or a narrower one, so accepting the alias here
+ * widens nothing -- it only stops a mis-named param from silently falling
+ * back to the caller's default (and, for an operator/supervisor session,
+ * leaking the full operator projection to a station screen that asked for
+ * `view=station`).
+ */
+export function requestedAudienceParam(searchParams: URLSearchParams): string | null {
+  const explicit = searchParams.get("audience");
+  if (explicit !== null && explicit !== "") return explicit;
+  const view = searchParams.get("view");
+  if (view === "station") return "station";
+  return null;
+}

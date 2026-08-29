@@ -25,7 +25,7 @@ import { NO_STORE } from "@/server/config";
 import { parseOptionalInt, parseSince, planCursor, retryAfterMsFor } from "@/server/cursor";
 import { loadEventRange, readStreamHead } from "@/server/event-store";
 import { currentView, projectView } from "@/server/projection-reader";
-import { currentSession, resolveAudience } from "@/server/session";
+import { currentSession, requestedAudienceParam, resolveAudience } from "@/server/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function GET(
     );
   }
 
-  const audience = resolveAudience(session.role, url.searchParams.get("audience"));
+  const audience = resolveAudience(session.role, requestedAudienceParam(url.searchParams));
   if (audience === null) {
     return Response.json(
       { error: "Role " + session.role + " may not read that audience." },
