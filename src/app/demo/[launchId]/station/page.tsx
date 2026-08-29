@@ -12,7 +12,7 @@ export default async function Station({
   searchParams,
 }: {
   params: Promise<{ launchId: string }>;
-  searchParams: Promise<{ station?: string | string[] }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { launchId } = await params;
   const query = await searchParams;

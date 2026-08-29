@@ -11,7 +11,8 @@
  * not the audit record.
  */
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Authority, Role } from "../../../contracts/commands";
+import type { Authority } from "../../../contracts/commands";
+import type { Role } from "../../../kernel/ports/command-bus";
 
 export interface ActorIdentity {
   readonly name: string;
