@@ -29,8 +29,9 @@ import type {
   Role,
 } from "../kernel/ports/command-bus";
 import type { IdFactory } from "../kernel/ports/id-factory";
-import { appendEvents } from "./event-store";
+import { appendEvents, loadEvents } from "./event-store";
 import type { DraftEvent, LaunchBootstrap } from "./event-store";
+import { asRecord } from "./projector-core";
 import { computeRequestHash } from "./idempotency";
 
 // ---------------------------------------------------------------------------
@@ -120,18 +121,24 @@ function carriesTenant(payload: unknown): boolean {
 // Handlers
 // ---------------------------------------------------------------------------
 
-interface HandlerCtx {
+export interface HandlerCtx {
   readonly nowIso: string;
   readonly ids: IdFactory;
   readonly actorId: string;
   readonly role: Role;
+  /** From the signed session and the command envelope. Read-only lookups
+   *  only -- a handler that needs to READ current stream state (to carry a
+   *  policy snapshot forward, say) uses these; nothing here authorises a
+   *  write outside the normal append path. */
+  readonly tenantId: string;
+  readonly launchId: string;
 }
 
 type HandlerResult =
   | { readonly ok: true; readonly events: readonly DraftEvent[]; readonly bootstrap?: LaunchBootstrap }
   | { readonly ok: false; readonly issues: readonly string[] };
 
-type Handler = (raw: unknown, ctx: HandlerCtx) => HandlerResult;
+type Handler = (raw: unknown, ctx: HandlerCtx) => HandlerResult | Promise<HandlerResult>;
 
 interface ZodIssueLike {
   readonly path: readonly PropertyKey[];
@@ -212,6 +219,199 @@ const PolicySchema = z.object({
 
 const Code = z.string().min(1);
 const Units = z.number().int().positive();
+
+// ---------------------------------------------------------------------------
+// Reading the current, complete policy -- CONFIRMED #2(b).
+// ---------------------------------------------------------------------------
+
+function strField(p: Record<string, unknown>, key: string, fallback = ""): string {
+  const v = p[key];
+  return typeof v === "string" ? v : fallback;
+}
+
+function numField(p: Record<string, unknown>, key: string, fallback = 0): number {
+  const v = p[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+function boolField(p: Record<string, unknown>, key: string, fallback = false): boolean {
+  const v = p[key];
+  return typeof v === "boolean" ? v : fallback;
+}
+
+function strListField(p: Record<string, unknown>, key: string): readonly string[] {
+  const v = p[key];
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is string => typeof x === "string");
+}
+
+export interface PolicySnapshot {
+  readonly perPersonLimit: number;
+  readonly idCheckRequired: boolean;
+  readonly wristbandRequired: boolean;
+  readonly minorsPolicy: string;
+  readonly reentryPolicy: string;
+  readonly resalePolicy: string;
+  readonly weatherPolicy: string;
+  readonly promiseGracePeriodMin: number;
+  readonly publicRules: readonly string[];
+  readonly signageLines: readonly string[];
+}
+
+/**
+ * The full terms of the CURRENT policy, read from the last complete
+ * `PolicyVersionPublished` event on the stream -- not from `ProjectorState`,
+ * which tracks only the two fields the ledger itself needs (version, grace
+ * period) and drops the rest. A command that publishes a new policy version
+ * without reading this carries every OTHER term (per-person limit, ID/
+ * wristband requirements, minors/re-entry/resale/weather policy, public
+ * rules, signage) back to its schema default the moment it fires -- CONFIRMED
+ * #2(b). `null` means no policy has ever been published; there is nothing to
+ * supersede.
+ */
+/**
+ * Pure: scans already-loaded events for the last complete policy. Exported so
+ * a test can lock down the carry-forward behaviour without a database.
+ */
+export function policySnapshotFromEvents(
+  events: readonly { readonly type: string; readonly payload: unknown }[],
+): PolicySnapshot | null {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event.type !== "PolicyVersionPublished") continue;
+    const p = asRecord(event.payload);
+    return {
+      perPersonLimit: numField(p, "perPersonLimit"),
+      idCheckRequired: boolField(p, "idCheckRequired"),
+      wristbandRequired: boolField(p, "wristbandRequired"),
+      minorsPolicy: strField(p, "minorsPolicy"),
+      reentryPolicy: strField(p, "reentryPolicy"),
+      resalePolicy: strField(p, "resalePolicy"),
+      weatherPolicy: strField(p, "weatherPolicy"),
+      promiseGracePeriodMin: numField(p, "promiseGracePeriodMin"),
+      publicRules: strListField(p, "publicRules"),
+      signageLines: strListField(p, "signageLines"),
+    };
+  }
+  return null;
+}
+
+async function currentPolicySnapshot(tenantId: string, launchId: string): Promise<PolicySnapshot | null> {
+  const events = await loadEvents(tenantId, launchId, null);
+  return policySnapshotFromEvents(events);
+}
+
+interface CrisisResponseInput {
+  readonly cutoffThrough: string;
+  readonly holdZoneId: string;
+  readonly policyVersion: number;
+}
+
+/**
+ * Pure: the fifteen events of a crisis response, given the validated input,
+ * the CURRENT complete policy to supersede, and the handler context. No I/O --
+ * exported so the wording and the policy carry-forward can both be tested
+ * without a database. See CONFIRMED #2 on `ExecuteCrisisResponse` below for
+ * why the language here is deliberately eligibility-only, and why every
+ * `priorPolicy` field is threaded through untouched.
+ */
+export function buildCrisisResponseEvents(
+  d: CrisisResponseInput,
+  priorPolicy: PolicySnapshot,
+  ctx: HandlerCtx,
+): readonly DraftEvent[] {
+  const responseId = ctx.ids.next("response");
+  const broadcastId = ctx.ids.next("broadcast");
+  const scriptVersion = d.policyVersion;
+  const reason = "Inventory was withdrawn; the serviceable frontier moved.";
+  // ELIGIBILITY language only -- never "served" or "reserved". This command
+  // does not check the contiguous firm frontier, and the wording must not
+  // imply that it did.
+  const body =
+    "Stock available for this drop has been reduced. Positions through " +
+    d.cutoffThrough +
+    " remain eligible for consideration under policy version " +
+    String(d.policyVersion) +
+    ". Eligibility is not a reservation: it does not mean those positions have been served or that stock " +
+    "has been set aside. If you are behind that position we cannot serve you today, and we are telling " +
+    "you now rather than at the door.";
+
+  return [
+    ev(
+      "ResponseExecutionStarted",
+      {
+        responseId,
+        cutoffThrough: d.cutoffThrough,
+        holdZoneId: d.holdZoneId,
+        policyVersion: d.policyVersion,
+      },
+      ctx,
+      reason,
+    ),
+    ev("ZoneStateChanged", { zoneId: d.holdZoneId, to: "hold", reason }, ctx, reason),
+    ev("CutoffApproved", { throughCredentialCode: d.cutoffThrough, reason }, ctx, reason),
+    ev(
+      "PolicyVersionPublished",
+      {
+        version: d.policyVersion,
+        supersedes: d.policyVersion - 1,
+        reason,
+        // Carried forward from the policy this supersedes. CONFIRMED
+        // #2(b): none of these may silently fall back to a schema default.
+        perPersonLimit: priorPolicy.perPersonLimit,
+        idCheckRequired: priorPolicy.idCheckRequired,
+        wristbandRequired: priorPolicy.wristbandRequired,
+        minorsPolicy: priorPolicy.minorsPolicy,
+        reentryPolicy: priorPolicy.reentryPolicy,
+        resalePolicy: priorPolicy.resalePolicy,
+        weatherPolicy: priorPolicy.weatherPolicy,
+        promiseGracePeriodMin: priorPolicy.promiseGracePeriodMin,
+        publicRules: priorPolicy.publicRules,
+        signageLines: priorPolicy.signageLines,
+        staffScript: [
+          "Say what changed and when it changed.",
+          "Do not quote a wait time.",
+          "Do not promise a specific colourway or size.",
+          "The published cutoff is an eligibility boundary, not a guarantee of service -- do not tell a guest they are confirmed.",
+        ],
+      },
+      ctx,
+      reason,
+    ),
+    ev(
+      "StationScriptVersionPublished",
+      {
+        version: scriptVersion,
+        lines: [
+          "Read this aloud, do not paraphrase.",
+          "Positions through " + d.cutoffThrough + " remain eligible under the new policy.",
+          "Eligible is not the same as served. Do not tell a guest they are confirmed.",
+          "Beyond that position we cannot serve you today.",
+          "We are not able to give you a wait time.",
+        ],
+      },
+      ctx,
+    ),
+    ev("BroadcastDraftApproved", { broadcastId, audience: "queue", body }, ctx, reason),
+    ev("DispatchAttempted", { broadcastId, adapter: "SIMULATED", outcome: "attempted" }, ctx),
+    ev(
+      "DispatchAttemptFailed",
+      { broadcastId, detail: "The simulated gateway rejected the batch. Nothing was delivered." },
+      ctx,
+    ),
+    ev(
+      "ManualAnnouncementRequired",
+      { broadcastId, reason: "Dispatch failed and the queue still has to be told." },
+      ctx,
+    ),
+    ev("ManualAnnouncementLogged", { broadcastId, observedBy: ctx.actorId, zoneId: d.holdZoneId }, ctx),
+    ev("StaffScriptAcknowledged", { scriptVersion, station: d.holdZoneId }, ctx),
+    ev("RequiredActionResolved", { kind: "HOLD_ENTRY" }, ctx),
+    ev("RequiredActionResolved", { kind: "APPROVE_CUTOFF" }, ctx),
+    ev("RequiredActionResolved", { kind: "PUBLISH_UPDATE" }, ctx),
+    ev("ResponseExecutionCompleted", { responseId, broadcastId }, ctx),
+  ];
+}
 
 const HANDLERS: Record<CommandType, Handler> = {
   CreateLaunch: (raw, ctx) => {
@@ -766,11 +966,26 @@ const HANDLERS: Record<CommandType, Handler> = {
   },
 
   /**
-   * The crisis response. Sixteen events, individually sequenced, in ONE
+   * The crisis response. Fifteen events, individually sequenced, in ONE
    * transaction: either the whole response happened or none of it did. Half a
    * crisis response is the worst possible state to leave a launch in.
+   *
+   * CONFIRMED #2. Two things this command must never do:
+   *
+   *   (a) Announce the cutoff as service rendered. A cutoff is an ELIGIBILITY
+   *       boundary -- who MAY still be considered under the new policy -- not
+   *       a claim that the contiguous firm frontier reaches that position.
+   *       Nothing here consults `contiguousFirmThrough`, and nothing here
+   *       should: the wording below is honest at ANY frontier position,
+   *       because it never claims one.
+   *   (b) Publish a policy version that silently resets every OTHER term to
+   *       its schema default. `currentPolicySnapshot` carries the existing
+   *       per-person limit, ID/wristband requirements, minors/re-entry/
+   *       resale/weather policy, grace period, public rules and signage
+   *       forward untouched; only version, supersedes and the crisis staff
+   *       script actually change here.
    */
-  ExecuteCrisisResponse: (raw, ctx) => {
+  ExecuteCrisisResponse: async (raw, ctx) => {
     const parsed = z
       .object({
         cutoffThrough: Code,
@@ -780,97 +995,19 @@ const HANDLERS: Record<CommandType, Handler> = {
       .safeParse(raw);
     if (!parsed.success) return fail(parsed.error.issues);
     const d = parsed.data;
-    const responseId = ctx.ids.next("response");
-    const broadcastId = ctx.ids.next("broadcast");
-    const scriptVersion = d.policyVersion;
-    const reason = "Inventory was withdrawn; the serviceable frontier moved.";
-    const body =
-      "Stock available for this drop has been reduced. Positions through " +
-      d.cutoffThrough +
-      " remain served under policy version " +
-      String(d.policyVersion) +
-      ". If you are behind that position we cannot serve you today, and we are " +
-      "telling you now rather than at the door.";
 
-    return {
-      ok: true,
-      events: [
-        ev(
-          "ResponseExecutionStarted",
-          {
-            responseId,
-            cutoffThrough: d.cutoffThrough,
-            holdZoneId: d.holdZoneId,
-            policyVersion: d.policyVersion,
-          },
-          ctx,
-          reason,
-        ),
-        ev("ZoneStateChanged", { zoneId: d.holdZoneId, to: "hold", reason }, ctx, reason),
-        ev(
-          "CutoffApproved",
-          { throughCredentialCode: d.cutoffThrough, reason },
-          ctx,
-          reason,
-        ),
-        ev(
-          "PolicyVersionPublished",
-          {
-            version: d.policyVersion,
-            supersedes: d.policyVersion - 1,
-            reason,
-            staffScript: [
-              "Say what changed and when it changed.",
-              "Do not quote a wait time.",
-              "Do not promise a specific colourway or size.",
-              "Point to the published cutoff position, not to a guess.",
-            ],
-          },
-          ctx,
-          reason,
-        ),
-        ev(
-          "StationScriptVersionPublished",
-          {
-            version: scriptVersion,
-            lines: [
-              "Read this aloud, do not paraphrase.",
-              "Positions through " + d.cutoffThrough + " are still served.",
-              "Beyond that position we cannot serve you today.",
-              "We are not able to give you a wait time.",
-            ],
-          },
-          ctx,
-        ),
-        ev(
-          "GuestPassStateChanged",
-          { credentialCode: d.cutoffThrough, to: "waiting_firm_promise" },
-          ctx,
-        ),
-        ev("BroadcastDraftApproved", { broadcastId, audience: "queue", body }, ctx, reason),
-        ev("DispatchAttempted", { broadcastId, adapter: "SIMULATED", outcome: "attempted" }, ctx),
-        ev(
-          "DispatchAttemptFailed",
-          { broadcastId, detail: "The simulated gateway rejected the batch. Nothing was delivered." },
-          ctx,
-        ),
-        ev(
-          "ManualAnnouncementRequired",
-          { broadcastId, reason: "Dispatch failed and the queue still has to be told." },
-          ctx,
-        ),
-        ev(
-          "ManualAnnouncementLogged",
-          { broadcastId, observedBy: ctx.actorId, zoneId: d.holdZoneId },
-          ctx,
-        ),
-        ev("StaffScriptAcknowledged", { scriptVersion, station: d.holdZoneId }, ctx),
-        ev("RequiredActionResolved", { kind: "HOLD_ENTRY" }, ctx),
-        ev("RequiredActionResolved", { kind: "APPROVE_CUTOFF" }, ctx),
-        ev("RequiredActionResolved", { kind: "PUBLISH_UPDATE" }, ctx),
-        ev("ResponseExecutionCompleted", { responseId, broadcastId }, ctx),
-      ],
-    };
+    const priorPolicy = await currentPolicySnapshot(ctx.tenantId, ctx.launchId);
+    if (priorPolicy === null) {
+      return fail([
+        {
+          path: ["policyVersion"],
+          message:
+            "No policy has ever been published for this launch; a crisis response has no existing policy to supersede.",
+        },
+      ]);
+    }
+
+    return { ok: true, events: buildCrisisResponseEvents(d, priorPolicy, ctx) };
   },
 
   ApproveBroadcastDraft: (raw, ctx) => {
@@ -1123,8 +1260,10 @@ export function createCommandBus(deps: CommandBusDeps): CommandBus {
         ids: deps.ids,
         actorId: command.actorId ?? role,
         role,
+        tenantId: deps.tenantId,
+        launchId: command.launchId,
       };
-      const handled = HANDLERS[command.type](command.payload, ctx);
+      const handled = await HANDLERS[command.type](command.payload, ctx);
       if (!handled.ok) {
         return {
           ok: false,
