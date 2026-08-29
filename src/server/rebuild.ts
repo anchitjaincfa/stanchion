@@ -35,6 +35,23 @@ function iso(value: unknown): string {
   return typeof value === "string" ? value : new Date(0).toISOString();
 }
 
+/**
+ * A payload written before the binding fix is a JSON *string* rather than an
+ * object. Parsing defensively means an already-seeded stream still projects
+ * instead of silently reducing to zeroes.
+ */
+function readPayload(raw: unknown): Record<string, unknown> {
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+}
+
 function toEvent(tenantId: string, launchId: string, row: Record<string, unknown>): OperationalEvent {
   const payload = row.payload;
   return {
@@ -50,7 +67,7 @@ function toEvent(tenantId: string, launchId: string, row: Record<string, unknown
     approvedBy: typeof row.approved_by === "string" ? row.approved_by : undefined,
     authority: typeof row.authority === "string" ? row.authority : undefined,
     reason: typeof row.reason === "string" ? row.reason : undefined,
-    payload: (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>,
+    payload: readPayload(payload),
   };
 }
 
@@ -97,7 +114,7 @@ export async function rebuildProjections(tx: Tx, input: RebuildInput): Promise<R
       await tx.unsafe(
         `insert into stanchion.launch_state_snapshot
            (tenant_id, launch_id, projector_version, seq, state)
-         values ($1, $2, $3, $4, $5::jsonb)
+         values ($1, $2, $3, $4, $5::text::jsonb)
          on conflict (tenant_id, launch_id, projector_version, seq) do nothing`,
         [input.tenantId, input.launchId, PROJECTOR_VERSION, seq, jsonText(projectedAt.console)],
       );
@@ -123,7 +140,7 @@ export async function rebuildProjections(tx: Tx, input: RebuildInput): Promise<R
     await tx.unsafe(
       `insert into stanchion.launch_projection_current
          (tenant_id, launch_id, audience_class, projector_version, through_seq, state, updated_at)
-       values ($1, $2, $3, $4, $5, $6::jsonb, now())
+       values ($1, $2, $3, $4, $5, $6::text::jsonb, now())
        on conflict (tenant_id, launch_id, audience_class, projector_version)
        do update set through_seq = excluded.through_seq,
                      state = excluded.state,
