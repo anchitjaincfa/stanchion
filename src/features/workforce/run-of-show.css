@@ -1,0 +1,108 @@
+/*
+ * Run of show. Composed from the frozen tokens, plus a print sheet, because the
+ * copy that matters on the day is the one taped to the wall by the stockroom
+ * door.
+ */
+.wf-ros-phase {
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--s-accent-ink);
+  background: var(--s-accent);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+
+.wf-ros-time {
+  font-family: var(--s-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wf-ros-actual-pending {
+  color: var(--s-text-faint);
+  font-style: italic;
+}
+
+.wf-ros-late {
+  color: var(--s-constrained);
+}
+
+.wf-ros-early {
+  color: var(--s-forecast);
+}
+
+.wf-ros-ontime {
+  color: var(--s-open);
+}
+
+.wf-ros-print-hint {
+  color: var(--s-text-faint);
+  font-size: 12px;
+  margin: 12px 0 0;
+}
+
+@media print {
+  .wf {
+    background: #ffffff;
+    color: #000000;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .wf-nav,
+  .wf-ros-print-hint,
+  .wf-staged {
+    display: none !important;
+  }
+
+  .wf-head {
+    border-bottom: 1px solid #000000;
+    padding: 0 0 10px;
+  }
+
+  .wf-kicker {
+    color: #000000;
+  }
+
+  .wf-sub,
+  .wf-note,
+  .wf-caveat,
+  .wf-attest-note {
+    color: #333333;
+  }
+
+  .wf-scroll {
+    border: 1px solid #000000;
+    background: #ffffff;
+    overflow: visible;
+  }
+
+  table.wf-table th,
+  table.wf-table td {
+    border-bottom: 1px solid #999999;
+    white-space: normal;
+    color: #000000;
+  }
+
+  table.wf-table thead th {
+    background: #eeeeee;
+    color: #000000;
+    position: static;
+  }
+
+  .wf-ros-phase {
+    background: transparent;
+    color: #000000;
+    border: 1px solid #000000;
+  }
+
+  .wf-section {
+    break-inside: avoid;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}

@@ -1,6 +1,12 @@
-/* Landing page styles. Feature-owned, composed from the frozen tokens. */
+/*
+ * Landing page styles. Feature-owned, composed from the frozen tokens.
+ *
+ * Every class is prefixed `sl-`: a stylesheet imported by an App Router
+ * component is global, and a bare `.hero` here would land on someone else's
+ * view. State colours are used only for the state they name.
+ */
 
-.landing {
+.sl-landing {
   background: var(--s-bg);
   color: var(--s-text);
   font-family: var(--s-sans);
@@ -9,17 +15,17 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.landing > * {
+.sl-landing > * {
   max-width: 940px;
   margin-inline: auto;
 }
 
-.hero {
+.sl-hero {
   padding: 88px 0 56px;
   border-bottom: 1px solid var(--s-border);
 }
 
-.wordmark {
+.sl-wordmark {
   font-family: var(--s-mono);
   font-size: 12px;
   letter-spacing: 0.34em;
@@ -27,7 +33,7 @@
   margin: 0 0 28px;
 }
 
-.hero h1 {
+.sl-hero h1 {
   font-size: clamp(34px, 6vw, 58px);
   line-height: 1.04;
   letter-spacing: -0.025em;
@@ -35,11 +41,11 @@
   font-weight: 600;
 }
 
-.hero h1 span {
+.sl-hero h1 span {
   color: var(--s-text-dim);
 }
 
-.lede {
+.sl-lede {
   font-size: 18px;
   line-height: 1.55;
   color: var(--s-text-dim);
@@ -47,13 +53,14 @@
   margin: 0 0 32px;
 }
 
-.cta {
+.sl-cta {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
 }
 
-.cta a {
+.sl-cta a,
+.sl-close a {
   display: inline-block;
   padding: 11px 20px;
   border-radius: var(--s-radius);
@@ -63,52 +70,62 @@
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.cta .primary {
+.sl-primary {
   background: var(--s-accent);
   color: var(--s-accent-ink);
 }
 
-.cta .primary:hover {
+.sl-primary:hover {
   background: #ffc84a;
 }
 
-.cta .secondary {
+.sl-secondary {
   border: 1px solid var(--s-border-strong);
   color: var(--s-text);
 }
 
-.cta .secondary:hover {
+.sl-secondary:hover {
   border-color: var(--s-text-faint);
 }
 
-.why {
+.sl-hero-foot {
+  margin: 26px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--s-text-faint);
+  max-width: 68ch;
+}
+
+.sl-why {
   padding: 56px 0;
   border-bottom: 1px solid var(--s-border);
 }
 
-.why h2,
-.ledger h2 {
+.sl-why h2,
+.sl-ledger h2,
+.sl-close h2 {
   font-size: 24px;
   letter-spacing: -0.015em;
   margin: 0 0 16px;
   font-weight: 600;
 }
 
-.why > p,
-.ledger > p {
+.sl-why > p,
+.sl-ledger > p,
+.sl-close > p {
   color: var(--s-text-dim);
   line-height: 1.65;
   max-width: 68ch;
   margin: 0 0 16px;
 }
 
-.ledger em {
+.sl-ledger em {
   color: var(--s-text);
   font-style: normal;
   font-weight: 500;
 }
 
-.incidents {
+.sl-incidents {
   list-style: none;
   padding: 0;
   margin: 24px 0;
@@ -116,7 +133,7 @@
   gap: 10px;
 }
 
-.incidents li {
+.sl-incidents li {
   background: var(--s-surface);
   border: 1px solid var(--s-border);
   border-left: 3px solid var(--s-hold);
@@ -127,19 +144,19 @@
   color: var(--s-text-dim);
 }
 
-.incidents strong {
+.sl-incidents strong {
   color: var(--s-text);
   font-weight: 600;
 }
 
-.footnote {
+.sl-footnote {
   font-size: 13px;
   color: var(--s-text-faint);
   line-height: 1.6;
   max-width: 72ch;
 }
 
-.footnote code {
+.sl-footnote code {
   font-family: var(--s-mono);
   font-size: 12px;
   background: var(--s-surface-2);
@@ -147,7 +164,7 @@
   border-radius: 3px;
 }
 
-.acts {
+.sl-acts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 1px;
@@ -158,12 +175,12 @@
   margin: 56px auto;
 }
 
-.trio {
+.sl-trio {
   background: var(--s-bg);
   padding: 26px 22px;
 }
 
-.kicker {
+.sl-kicker {
   font-family: var(--s-mono);
   font-size: 11px;
   letter-spacing: 0.2em;
@@ -172,38 +189,116 @@
   margin: 0 0 10px;
 }
 
-.trio h2 {
+.sl-trio h2 {
   font-size: 17px;
   margin: 0 0 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.trio dl {
+.sl-trio dl {
   margin: 0;
   display: grid;
   gap: 16px;
 }
 
-.trio dt {
+.sl-trio dt {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 4px;
 }
 
-.trio dd {
+.sl-trio dd {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--s-text-dim);
 }
 
-.ledger {
+.sl-ledger {
   padding: 8px 0 56px;
   border-bottom: 1px solid var(--s-border);
 }
 
-.foot {
+/* The three frontiers, kept visually apart because that is the whole point. */
+
+.sl-frontiers {
+  margin: 28px 0;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  background: var(--s-surface);
+  overflow: hidden;
+}
+
+.sl-frontiers figcaption {
+  padding: 12px 18px;
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-text-faint);
+  border-bottom: 1px solid var(--s-border);
+  background: var(--s-surface-2);
+}
+
+.sl-frontiers dl {
+  margin: 0;
+  display: grid;
+}
+
+.sl-frontiers dl > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 18px;
+  align-items: baseline;
+}
+
+.sl-frontiers dl > div + div {
+  border-top: 1px solid var(--s-border);
+}
+
+.sl-frontiers dt {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sl-frontiers dt.sl-firm {
+  color: var(--s-firm);
+}
+
+.sl-frontiers dt.sl-forecast {
+  color: var(--s-forecast);
+}
+
+.sl-frontiers dt.sl-atrisk {
+  color: var(--s-at-risk);
+}
+
+.sl-frontiers dd {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+}
+
+.sl-code {
+  font-family: var(--s-mono);
+  font-size: 16px;
+  color: var(--s-text);
+  letter-spacing: 0.02em;
+}
+
+.sl-close {
+  padding: 56px 0;
+  border-bottom: 1px solid var(--s-border);
+}
+
+.sl-foot {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -215,7 +310,12 @@
 }
 
 @media (max-width: 640px) {
-  .hero {
+  .sl-hero {
     padding: 56px 0 40px;
+  }
+
+  .sl-frontiers dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 }

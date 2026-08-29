@@ -1,0 +1,648 @@
+/*
+ * Workforce surfaces. Feature-owned, composed from the frozen tokens in
+ * src/styles/tokens.css. Every class is prefixed wf- because feature stylesheets
+ * are imported into one global scope.
+ *
+ * Two colour decisions carry meaning and are not decoration:
+ *   .wf-standard  the NFPA crowd-manager requirement, a life-safety standard
+ *   .wf-practice  the security guidance range, vendor practice and not law
+ * They are deliberately different shapes as well as different colours, because a
+ * reader who has stopped distinguishing amber from yellow still sees the border.
+ */
+
+.wf {
+  background: var(--s-bg);
+  color: var(--s-text);
+  font-family: var(--s-sans);
+  min-height: 100vh;
+  padding: 0 24px 72px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wf > * {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.wf-head {
+  padding: 40px 0 24px;
+  border-bottom: 1px solid var(--s-border);
+}
+
+.wf-kicker {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: var(--s-accent);
+  margin: 0 0 12px;
+  text-transform: uppercase;
+}
+
+.wf-head h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.wf-sub {
+  color: var(--s-text-dim);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 76ch;
+}
+
+.wf-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 18px 0 0;
+}
+
+.wf-nav a {
+  font-size: 13px;
+  padding: 6px 12px;
+  border: 1px solid var(--s-border-strong);
+  border-radius: var(--s-radius);
+  color: var(--s-text-dim);
+  text-decoration: none;
+}
+
+.wf-nav a:hover {
+  color: var(--s-text);
+  border-color: var(--s-text-faint);
+}
+
+.wf-section {
+  padding: 32px 0 0;
+}
+
+.wf-section > h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+}
+
+.wf-section > p.wf-note {
+  color: var(--s-text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+  max-width: 84ch;
+}
+
+/* --- provenance ---------------------------------------------------------- */
+
+.wf-chip {
+  display: inline-block;
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--s-border-strong);
+  color: var(--s-text-dim);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.wf-chip-STATUTE,
+.wf-chip-STANDARD {
+  border-color: var(--s-open);
+  color: var(--s-open);
+}
+
+.wf-chip-INDUSTRY-PRACTICE,
+.wf-chip-ESTIMATE,
+.wf-chip-PROPOSED {
+  border-color: var(--s-constrained);
+  color: var(--s-constrained);
+}
+
+.wf-chip-UNVERIFIED {
+  border-color: var(--s-hold);
+  color: var(--s-hold);
+}
+
+.wf-chip-OBSERVED {
+  border-color: var(--s-forecast);
+  color: var(--s-forecast);
+}
+
+.wf-chip-DERIVED {
+  border-color: var(--s-frozen);
+  color: var(--s-frozen);
+}
+
+.wf-unavailable {
+  color: var(--s-text-faint);
+  font-style: italic;
+}
+
+.wf-caveat {
+  color: var(--s-text-dim);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
+
+.wf-formula {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  color: var(--s-text-faint);
+  margin: 6px 0 0;
+  word-break: break-word;
+}
+
+/* --- the two safety concepts, kept apart --------------------------------- */
+
+.wf-safety-pair {
+  display: grid;
+  gap: var(--s-gap);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 900px) {
+  .wf-safety-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.wf-card {
+  background: var(--s-surface);
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  padding: var(--s-pad);
+}
+
+.wf-standard {
+  border-left: 4px solid var(--s-open);
+}
+
+.wf-practice {
+  border-left: 4px dashed var(--s-constrained);
+}
+
+.wf-card h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wf-card .wf-role-kind {
+  font-family: var(--s-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--s-text-faint);
+  text-transform: uppercase;
+  display: block;
+  margin: 0 0 10px;
+}
+
+.wf-big {
+  font-family: var(--s-mono);
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 600;
+  margin: 6px 0 2px;
+  letter-spacing: -0.02em;
+}
+
+.wf-big small {
+  font-size: 13px;
+  font-family: var(--s-sans);
+  color: var(--s-text-dim);
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-left: 8px;
+}
+
+.wf-divider-note {
+  grid-column: 1 / -1;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius);
+  background: var(--s-surface-2);
+  padding: 12px 14px;
+  color: var(--s-text-dim);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.wf-divider-note strong {
+  color: var(--s-text);
+  font-weight: 600;
+}
+
+/* --- tables -------------------------------------------------------------- */
+
+.wf-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--s-border);
+  border-radius: var(--s-radius-lg);
+  background: var(--s-surface);
+}
+
+table.wf-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+
+table.wf-table th,
+table.wf-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--s-border);
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+table.wf-table td.wf-wrap,
+table.wf-table th.wf-wrap {
+  white-space: normal;
+  min-width: 220px;
+}
+
+table.wf-table thead th {
+  color: var(--s-text-dim);
+  font-weight: 500;
+  font-family: var(--s-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--s-surface-2);
+  position: sticky;
+  top: 0;
+}
+
+table.wf-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table.wf-table tbody tr:hover td {
+  background: var(--s-surface-2);
+}
+
+/* --- coverage grid ------------------------------------------------------- */
+
+.wf-grid-role {
+  position: sticky;
+  left: 0;
+  background: var(--s-surface);
+  z-index: 1;
+  min-width: 190px;
+  border-right: 1px solid var(--s-border);
+}
+
+table.wf-table thead th.wf-grid-role {
+  z-index: 2;
+  background: var(--s-surface-2);
+}
+
+.wf-safety-flag {
+  display: inline-block;
+  font-family: var(--s-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--s-accent-ink);
+  background: var(--s-accent);
+  border-radius: 2px;
+  padding: 1px 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.wf-cell {
+  font-family: var(--s-mono);
+  text-align: center !important;
+  min-width: 62px;
+  padding: 6px 4px !important;
+}
+
+.wf-cell-ok {
+  color: var(--s-text);
+}
+
+.wf-cell-short {
+  background: color-mix(in srgb, var(--s-hold) 22%, transparent);
+  color: var(--s-hold);
+  font-weight: 600;
+}
+
+.wf-cell-idle {
+  color: var(--s-text-faint);
+}
+
+.wf-cell sub {
+  display: block;
+  font-size: 9px;
+  color: var(--s-forecast);
+  margin-top: 2px;
+}
+
+.wf-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--s-text-dim);
+  margin: 10px 0 0;
+}
+
+.wf-legend span b {
+  font-family: var(--s-mono);
+  color: var(--s-text);
+  font-weight: 600;
+}
+
+/* --- states -------------------------------------------------------------- */
+
+.wf-status {
+  font-family: var(--s-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--s-border-strong);
+  color: var(--s-text-dim);
+}
+
+.wf-status-on_station,
+.wf-status-on_site {
+  border-color: var(--s-open);
+  color: var(--s-open);
+}
+
+.wf-status-confirmed {
+  border-color: var(--s-forecast);
+  color: var(--s-forecast);
+}
+
+.wf-status-planned {
+  border-color: var(--s-border-strong);
+  color: var(--s-text-dim);
+}
+
+.wf-status-released {
+  border-color: var(--s-frozen);
+  color: var(--s-frozen);
+}
+
+.wf-status-no_show,
+.wf-status-cancelled {
+  border-color: var(--s-hold);
+  color: var(--s-hold);
+}
+
+.wf-standby-flag {
+  font-family: var(--s-mono);
+  font-size: 10px;
+  color: var(--s-forecast);
+  border: 1px dashed var(--s-forecast);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+/* --- alerts -------------------------------------------------------------- */
+
+.wf-alerts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.wf-alerts li {
+  background: var(--s-surface);
+  border: 1px solid var(--s-border);
+  border-left: 3px solid var(--s-constrained);
+  border-radius: var(--s-radius);
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--s-text-dim);
+}
+
+.wf-alerts li.wf-alert-hard {
+  border-left-color: var(--s-hold);
+  color: var(--s-text);
+}
+
+.wf-alerts li b {
+  color: var(--s-text);
+  font-weight: 600;
+}
+
+.wf-empty {
+  color: var(--s-text-faint);
+  font-size: 13px;
+  border: 1px dashed var(--s-border-strong);
+  border-radius: var(--s-radius);
+  padding: 14px;
+}
+
+/* --- verdict ------------------------------------------------------------- */
+
+.wf-verdict {
+  border-radius: var(--s-radius-lg);
+  border: 1px solid var(--s-border);
+  padding: 20px var(--s-pad);
+  background: var(--s-surface);
+  border-left: 5px solid var(--s-hold);
+}
+
+.wf-verdict.wf-verdict-go {
+  border-left-color: var(--s-open);
+}
+
+.wf-verdict h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.wf-verdict.wf-verdict-nogo h2 {
+  color: var(--s-hold);
+}
+
+.wf-verdict.wf-verdict-go h2 {
+  color: var(--s-open);
+}
+
+.wf-verdict p {
+  margin: 0;
+  color: var(--s-text-dim);
+  font-size: 13px;
+  line-height: 1.65;
+  max-width: 80ch;
+}
+
+/* --- gates --------------------------------------------------------------- */
+
+.wf-gate-state {
+  font-family: var(--s-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.wf-gate-met {
+  color: var(--s-open);
+}
+
+.wf-gate-unmet {
+  color: var(--s-hold);
+}
+
+.wf-gate-derived {
+  font-family: var(--s-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--s-frozen);
+  border: 1px solid var(--s-frozen);
+  border-radius: 2px;
+  padding: 1px 4px;
+}
+
+/* --- forms --------------------------------------------------------------- */
+
+.wf-form {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  border-top: 1px solid var(--s-border);
+  padding-top: 14px;
+}
+
+.wf-field {
+  display: grid;
+  gap: 4px;
+}
+
+.wf-field label {
+  font-family: var(--s-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-text-dim);
+}
+
+.wf-field input,
+.wf-field select,
+.wf-field textarea {
+  background: var(--s-surface-3);
+  border: 1px solid var(--s-border-strong);
+  border-radius: var(--s-radius);
+  color: var(--s-text);
+  font-family: var(--s-sans);
+  font-size: 13px;
+  padding: 7px 9px;
+  width: 100%;
+}
+
+.wf-field textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+
+.wf-row-2 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .wf-row-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.wf-button {
+  justify-self: start;
+  background: var(--s-accent);
+  color: var(--s-accent-ink);
+  border: none;
+  border-radius: var(--s-radius);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.wf-button:disabled {
+  background: var(--s-surface-3);
+  color: var(--s-text-faint);
+  cursor: not-allowed;
+}
+
+.wf-staged {
+  margin: 12px 0 0;
+  border: 1px solid var(--s-border-strong);
+  border-radius: var(--s-radius);
+  background: var(--s-bg);
+  padding: 12px;
+}
+
+.wf-staged h4 {
+  margin: 0 0 6px;
+  font-family: var(--s-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--s-accent);
+}
+
+.wf-staged p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--s-text-dim);
+  line-height: 1.6;
+}
+
+.wf-staged pre {
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--s-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--s-text-dim);
+}
+
+.wf-error {
+  color: var(--s-hold);
+  font-size: 12.5px;
+  margin: 0;
+}
+
+/* --- attestations -------------------------------------------------------- */
+
+.wf-attest-warning {
+  color: var(--s-constrained);
+}
+
+.wf-attest-bad {
+  color: var(--s-hold);
+}
+
+.wf-attest-note {
+  color: var(--s-text-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: normal;
+  display: block;
+  max-width: 46ch;
+}
+
+/* --- money --------------------------------------------------------------- */
+
+.wf-money {
+  font-family: var(--s-mono);
+  text-align: right !important;
+}
