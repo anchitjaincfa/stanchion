@@ -1,0 +1,47 @@
+{
+  "$comment": "Incident logging and after-action reporting. Modelled on ICS-214 so the log is usable as evidence.",
+  "verifiedAsOf": "2026-08-29",
+  "activityLog": {
+    "basis": "FEMA/NIMS ICS-214 Activity Log",
+    "provenance": "STANDARD",
+    "headerFields": ["incidentName", "operationalPeriodFrom", "operationalPeriodTo", "reporterName", "icsPosition", "homeAgencyUnit"],
+    "resourceFields": ["name", "position", "agency"],
+    "entryFields": ["recordedSequence", "occurredAt", "zone", "notableActivity", "actor", "role"],
+    "footerFields": ["preparedByName", "preparedByTitle", "signature", "signedAt"],
+    "rule": "Ordered by recorded launch sequence, never by device clock. One row per notable event, tagged to a person and role. Append-only: corrections are new entries, never edits."
+  },
+  "severity": {
+    "provenance": "INDUSTRY-PRACTICE",
+    "caveat": "No event-industry severity standard exists. This ladder is adapted from the IT SEV model and is labelled as such rather than presented as an event-safety standard.",
+    "levels": [
+      { "id": "S1", "label": "Critical", "meaning": "Life safety at risk. Full-scale emergency.", "response": "Immediate all-hands, day or night. Escalate externally at once." },
+      { "id": "S2", "label": "Major", "meaning": "Crowd surge, medical emergency, evacuation-adjacent.", "response": "Response within the hour. Event lead informed." },
+      { "id": "S3", "label": "Minor", "meaning": "Barrier breach, minor injury, queue overflow.", "response": "Handled in normal operations flow." },
+      { "id": "S4", "label": "Low", "meaning": "Lost-child inquiry resolved, minor complaint.", "response": "Logged; no escalation." }
+    ]
+  },
+  "escalationChain": {
+    "provenance": "STANDARD",
+    "basis": "NIMS Incident Command structure",
+    "chain": ["line_staff", "line_captain_or_crowd_manager", "event_lead_incident_commander", "external_police_ems_fire"]
+  },
+  "postEventEvidenceExpected": [
+    "Chronological incident log",
+    "Photos and video where relevant",
+    "Witness statements",
+    "Timestamps correlated to staff assignments",
+    "Final signed report"
+  ],
+  "afterActionReport": {
+    "provenance": "STANDARD",
+    "basis": "FEMA / corporate event-management AAR convention",
+    "sections": [
+      { "n": 1, "title": "Event Overview", "source": "authored", "content": "Purpose, dates, location, key participants, planned objectives." },
+      { "n": 2, "title": "What Actually Happened", "source": "derived", "content": "Timeline of key events, actions taken, deviations from plan. Auto-populated from the operational event stream." },
+      { "n": 3, "title": "Strengths / What Went Well", "source": "authored" },
+      { "n": 4, "title": "Areas for Improvement", "source": "authored", "content": "Framed around process and system deficiencies, not individual blame." },
+      { "n": 5, "title": "Action Plan / Recommendations", "source": "authored", "content": "SMART items." },
+      { "n": 6, "title": "Supporting Documentation", "source": "derived", "content": "Logs, checklists, media links, raw headcount and queue data." }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$comment": "Accessibility, weather, minors and waiver reference. Several items are explicitly NOT law — the provenance tag is load-bearing.",
+  "verifiedAsOf": "2026-08-29",
+  "accessibility": {
+    "regime": "ADA Title III (public accommodations)",
+    "provenance": "STATUTE",
+    "appliesTo": "Any business or activation open to the public.",
+    "obligations": [
+      "New construction and alterations must meet the 2010 ADA Standards for Accessible Design.",
+      "Ongoing duty of readily achievable barrier removal, re-evaluated continually."
+    ],
+    "queueGuidance": {
+      "minClearPathwayInches": 36,
+      "provenance": "INDUSTRY-PRACTICE",
+      "caveat": "Sourced to ADA-compliance vendor guidance, NOT verified as ADA Standards text. Ships as a configurable default. Never present as statute.",
+      "accessibleLane": "Provide and clearly sign an accessible queue or entrance option."
+    },
+    "dataHandling": "Record only a minimal operational service request (e.g. 'mobility-access route requested') in a restricted, deletable table. Never write accommodation detail into the permanent operational event log, and never capture free-text medical or disability descriptions."
+  },
+  "heat": {
+    "federal": {
+      "rule": "OSHA Heat Injury and Illness Prevention in Outdoor and Indoor Work Settings",
+      "provenance": "PROPOSED",
+      "status": "PROPOSED RULE ONLY — published Federal Register 2024-08-30. NOT binding law. Do not model as a requirement.",
+      "proposedInitialTriggerF": 80
+    },
+    "california": {
+      "rule": "Cal/OSHA Heat Illness Prevention",
+      "provenance": "STATUTE",
+      "status": "In force. The only currently enforceable numeric standard found.",
+      "requirements": [
+        "At least 1 quart of water per hour per employee.",
+        "Shade required whenever temperature exceeds 80°F.",
+        "Cool-down rest breaks on request, in addition to normal breaks.",
+        "At 95°F or above, additional high-heat procedures: closer monitoring, more frequent buddy and communication checks.",
+        "Written Heat Illness Prevention Plan is mandatory."
+      ],
+      "triggerTiersF": [80, 95]
+    },
+    "productPolicy": "Stanchion uses 80°F and 95°F as the two default trigger tiers because Cal/OSHA is the only enforceable source. Weather protocol activation is MANUAL with a timestamped decision record — no automatic feed makes an operational decision."
+  },
+  "minors": {
+    "curfew": {
+      "provenance": "STATUTE",
+      "note": "Municipal curfews vary by city, commonly around 22:00-05:00. Some jurisdictions require written parental permission naming a specific event. It can be a MISDEMEANOR for a business to knowingly admit an unaccompanied minor during curfew hours — real exposure for a late-evening pop-up.",
+      "example": "Los Angeles Municipal Code 45.03 / 45.04"
+    },
+    "waivers": "A waiver signed only by a minor is generally unenforceable without a guardian counter-signature."
+  },
+  "waivers": {
+    "provenance": "INDUSTRY-PRACTICE",
+    "typicalContents": [
+      "Event details and scope",
+      "Enumerated, non-exhaustive list of risks",
+      "Explicit assumption-of-risk clause",
+      "Release of organiser, officers, employees, volunteers and affiliates",
+      "Signature, plus guardian counter-signature for minors"
+    ],
+    "criticalLimit": "Courts in many jurisdictions will NOT enforce a waiver against gross negligence or intentional misconduct. A waiver is not a substitute for actual safety compliance. The incident log and after-action trail are what actually protect the operator."
+  },
+  "provenanceTags": {
+    "STATUTE": "Binding law, verified to a primary source.",
+    "STANDARD": "Recognised professional or consensus standard (NFPA, ICS, Fruin, Still).",
+    "INDUSTRY-PRACTICE": "Common practice or vendor guidance. Not law. Shown with its caveat.",
+    "PROPOSED": "A rule that has been proposed but is not in force.",
+    "UNVERIFIED": "Could not be verified in research. Shown only as a prompt to confirm.",
+    "ESTIMATE": "A modelled or assumed figure, with its inputs shown.",
+    "OBSERVED": "Directly recorded by the system, with observation age.",
+    "DERIVED": "Computed from other values, with the formula and input sequences shown."
+  }
+}

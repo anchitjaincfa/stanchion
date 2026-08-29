@@ -1,0 +1,87 @@
+{
+  "$comment": "Permit checklist seed data. This is a CHECKLIST, not a legal database. Every city carries a verified-as-of date and an explicit instruction to confirm with the authority.",
+  "verifiedAsOf": "2026-08-29",
+  "standingDisclosure": "Permit requirements change without notice and are fact-specific. Stanchion seeds a starting checklist only. Confirm every item directly with the authority having jurisdiction before relying on it.",
+  "cities": [
+    {
+      "id": "nyc",
+      "label": "New York City",
+      "authority": "Street Activity Permit Office (SAPO), Mayor's Office of Citywide Event Coordination and Management",
+      "applyVia": "E-Apply",
+      "applicationFeeUsd": 25,
+      "applicationFeeNote": "Non-refundable.",
+      "provenance": "STATUTE",
+      "leadTimes": [
+        { "permitType": "Block Party", "days": 60 },
+        { "permitType": "Press Conference", "days": 10 },
+        { "permitType": "Production Event", "days": 10 },
+        { "permitType": "Rally / Demonstration", "days": 10 },
+        { "permitType": "Single Block Festival", "days": 90 }
+      ],
+      "practicalGuidance": "Budget 4-6 weeks minimum for a simple activation; 3-6 months for anything complex or multi-block.",
+      "insurance": { "perOccurrenceUsd": 1000000, "additionalInsured": "City of New York", "exceptions": "Block parties and press-conference/rally/stationary-demonstration permits.", "hardshipWaiver": true },
+      "policeDetail": {
+        "programme": "NYPD Paid Detail Unit",
+        "provenance": "STATUTE",
+        "adminFeePct": 10,
+        "rates": [
+          { "rank": "Officer / Detective", "hourlyUsd": 49, "adminFeeUsd": 4.9 },
+          { "rank": "Sergeant", "hourlyUsd": 61, "adminFeeUsd": 6.1 },
+          { "rank": "Lieutenant", "hourlyUsd": 68, "adminFeeUsd": 6.8 },
+          { "rank": "Captain and above", "hourlyUsd": 87, "adminFeeUsd": 8.7 }
+        ],
+        "mandatoryThreshold": null,
+        "mandatoryThresholdNote": "There is NO fixed attendee count that mandates off-duty NYPD. It is case-by-case on NYPD review of your security plan. The widely repeated 'over 74 people' figure traces to a single blog and is not a real NYC rule — do not rely on it."
+      }
+    },
+    {
+      "id": "la",
+      "label": "Los Angeles",
+      "authority": "One-Stop Special Events Permit Office / Bureau of Street Services",
+      "provenance": "STATUTE",
+      "leadTimes": [
+        { "permitType": "Street closure / major public impact", "days": 45, "note": "Minimum. 6+ months recommended for street closure or multi-agency events." }
+      ],
+      "lateFeeUsd": 312,
+      "lateFeeNote": "Non-refundable, applies to filings 21 days or fewer before the event.",
+      "sidewalkOnly": { "authority": "Dept. of Public Works, Bureau of Street Services, Street Use Division", "feeUsd": null, "feeNote": "Proportional to the public right-of-way area reserved. No flat published figure — request a quote.", "provenance": "UNVERIFIED" },
+      "additionalPermits": "LAPD permit required if the activation includes dancing, carnival elements, live music, or alcohol. Sponsor bears traffic control and cleanup costs."
+    },
+    {
+      "id": "chicago",
+      "label": "Chicago",
+      "authority": "DCASE (Dept. of Cultural Affairs and Special Events)",
+      "provenance": "STATUTE",
+      "triggers": [
+        "Street closure",
+        "Food sale or service on public property, or on private property open to the public",
+        "Tents larger than 400 sq ft (20x20)",
+        "Stages taller than 2 ft"
+      ],
+      "window": { "earliestDays": 180, "latestDays": 21, "note": "Applications later than 21 days before the event are rejected." },
+      "slidingFee": [
+        { "daysOutFrom": 180, "daysOutTo": 60, "feeUsd": 100 },
+        { "daysOutFrom": 59, "daysOutTo": 45, "feeUsd": 200 },
+        { "daysOutFrom": 44, "daysOutTo": 37, "feeUsd": 500 },
+        { "daysOutFrom": 36, "daysOutTo": 29, "feeUsd": 1000 },
+        { "daysOutFrom": 28, "daysOutTo": 21, "feeUsd": 2000 }
+      ],
+      "insurance": { "perOccurrenceUsd": 1000000, "type": "Commercial General Liability", "additionalInsured": "City of Chicago - DCASE" },
+      "additionalRequirements": "Commander Review Letter (police district sign-off) required before issuance, routed through DCASE rather than contacting the district directly."
+    },
+    {
+      "id": "miami",
+      "label": "Miami",
+      "authority": "City of Miami Special Events; Miami-Dade Parks for park venues",
+      "provenance": "STATUTE",
+      "process": "Begins with an Event Proposal Overview, reviewed within 5 business days.",
+      "applicationFeeUsd": null,
+      "applicationFeeNote": "Non-refundable, scales with event length and size. The formula is not published — request a determination.",
+      "damageDeposit": "Required upfront, refunded after a post-event performance evaluation.",
+      "specialDistricts": [
+        { "district": "Coconut Grove and Little Havana Special Events District", "leadTimeDays": 120 }
+      ],
+      "cityServices": "Police, Fire-Rescue, Solid Waste and Parks are assigned and billed based on the City Administration's staffing determination for the specific event. No flat published fee schedule."
+    }
+  ]
+}
