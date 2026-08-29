@@ -58,7 +58,7 @@ const LEDGER: PromiseLedgerProjection = {
   cutoffAuthority: "CUTOFF_APPROVER",
 };
 
-function buildConsole(): ConsoleProjection {
+function buildConsoleAndState(): { console: ConsoleProjection; state: ReturnType<typeof foldEvents> } {
   seq = 0;
   const state = foldEvents([
     ev("LaunchCreated", { name: "Cinder x Rook, LA flagship", city: "Los Angeles" }),
@@ -92,16 +92,36 @@ function buildConsole(): ConsoleProjection {
       accessibleLane: true,
     }),
     ev("IncidentOpened", { incidentId: "I1", severity: "S2", zoneId: "entry", kind: "crowding", narrative: "Pressure at the rail." }),
+    // Approved for the internal queue audience, with no clientHeadline. Its
+    // body is exactly the kind of internal wording SUSPECTED #1 warned would
+    // leak; it must never reach the client narrowing.
     ev("BroadcastDraftApproved", { broadcastId: "B1", audience: "queue", body: "Stock is short.\nWe will publish a cutoff." }),
     ev("DispatchAttempted", { broadcastId: "B1", adapter: "SIMULATED" }),
+    // Approved FOR the client audience, carrying a structured clientHeadline
+    // distinct from its (still internal) body. Only this field, from only
+    // this broadcast, may become the client's headline.
+    ev("BroadcastDraftApproved", {
+      broadcastId: "B2",
+      audience: "client",
+      body: "Internal note: hold the public announcement until legal signs off.",
+      clientHeadline: "Stock is limited today.",
+    }),
     ev("RequiredActionRaised", { kind: "APPROVE_CUTOFF" }),
   ]);
-  return toConsole(state, { nowIso: "2026-03-14T18:30:00.000Z", fixtureGeneration: 1 }, LEDGER);
+  return {
+    console: toConsole(state, { nowIso: "2026-03-14T18:30:00.000Z", fixtureGeneration: 1 }, LEDGER),
+    state,
+  };
+}
+
+function buildConsole(): ConsoleProjection {
+  return buildConsoleAndState().console;
 }
 
 describe("client narrowing", () => {
   it("carries no field named in CLIENT_FORBIDDEN_FIELDS", () => {
-    const client = toClientProjection(buildConsole());
+    const { console: view, state } = buildConsoleAndState();
+    const client = toClientProjection(view, state.broadcasts);
     expect(findForbiddenField(client)).toBeNull();
     expect(() => assertClientSafe(client)).not.toThrow();
   });
@@ -114,7 +134,8 @@ describe("client narrowing", () => {
   });
 
   it("drops the operator-only sections entirely rather than blanking them", () => {
-    const client = toClientProjection(buildConsole());
+    const { console: view, state } = buildConsoleAndState();
+    const client = toClientProjection(view, state.broadcasts);
     const keys = Object.keys(client);
     expect(keys).not.toContain("zones");
     expect(keys).not.toContain("inventory");
@@ -127,7 +148,8 @@ describe("client narrowing", () => {
   });
 
   it("keeps the approved operational facts a brand is entitled to", () => {
-    const client = toClientProjection(buildConsole());
+    const { console: view, state } = buildConsoleAndState();
+    const client = toClientProjection(view, state.broadcasts);
     expect(client.name).toBe("Cinder x Rook, LA flagship");
     expect(client.unitsWithdrawn).toBe(76);
     expect(client.unitsReserved).toBe(0);
@@ -136,7 +158,32 @@ describe("client narrowing", () => {
     expect(client.cutoffApprovedBy).toBe("sup_1");
     expect(client.incidentCounts.S2).toBe(1);
     expect(client.openIncidents).toBe(1);
-    expect(client.lastUpdateHeadline).toBe("Stock is short.");
+    // From B2's structured clientHeadline, approved FOR the client audience --
+    // never from B1's internal body, even though B1 was approved later in
+    // sequence and its body was previously (wrongly) what won.
+    expect(client.lastUpdateHeadline).toBe("Stock is limited today.");
+  });
+
+  it("SUSPECTED #1: a broadcast approved for a non-client audience never supplies the headline, even with a body", () => {
+    seq = 0;
+    const state = foldEvents([
+      ev("BroadcastDraftApproved", { broadcastId: "B1", audience: "queue", body: "Internal-only wording that must never reach a brand." }),
+      ev("BroadcastDraftApproved", { broadcastId: "B2", audience: "operator", body: "Also internal.", clientHeadline: "Not really client-approved." }),
+    ]);
+    // Even a clientHeadline value is inert unless its OWN broadcast's audience is "client".
+    const console_ = toConsole(state, { nowIso: "2026-03-14T18:30:00.000Z", fixtureGeneration: 1 }, LEDGER);
+    const client = toClientProjection(console_, state.broadcasts);
+    expect(client.lastUpdateHeadline).toBeNull();
+  });
+
+  it("SUSPECTED #1: a client-audience broadcast with no clientHeadline supplies nothing, not its body", () => {
+    seq = 0;
+    const state = foldEvents([
+      ev("BroadcastDraftApproved", { broadcastId: "B1", audience: "client", body: "Stock is short.\nInternal reasoning follows." }),
+    ]);
+    const console_ = toConsole(state, { nowIso: "2026-03-14T18:30:00.000Z", fixtureGeneration: 1 }, LEDGER);
+    const client = toClientProjection(console_, state.broadcasts);
+    expect(client.lastUpdateHeadline).toBeNull();
   });
 });
 
@@ -202,8 +249,8 @@ describe("auditor narrowing", () => {
 
 describe("narrowFor", () => {
   it("routes each audience class to its own shape", () => {
-    const view = buildConsole();
-    const input = { console: view, station: null, evidence: [] };
+    const { console: view, state } = buildConsoleAndState();
+    const input = { console: view, station: null, evidence: [], broadcasts: state.broadcasts };
     expect(narrowFor("operator", input)).toBe(view);
     expect(Object.keys(narrowFor("client", input))).toContain("lastUpdateHeadline");
     expect(Object.keys(narrowFor("station", input))).toContain("unitsRemainingLabel");
@@ -211,7 +258,9 @@ describe("narrowFor", () => {
   });
 
   it("produces a client payload that survives the forbidden-field scan", () => {
-    const view = buildConsole();
-    expect(findForbiddenField(narrowFor("client", { console: view, station: null, evidence: [] }))).toBeNull();
+    const { console: view, state } = buildConsoleAndState();
+    expect(
+      findForbiddenField(narrowFor("client", { console: view, station: null, evidence: [], broadcasts: state.broadcasts })),
+    ).toBeNull();
   });
 });

@@ -19,7 +19,7 @@ import type {
 } from "../contracts/projections";
 import { CLIENT_FORBIDDEN_FIELDS } from "../contracts/projections";
 import type { AudienceClass } from "../kernel/ports/command-bus";
-import type { StationContext } from "./projector-core";
+import type { BroadcastRecord, StationContext } from "./projector-core";
 
 /**
  * The auditor sees the operator console plus an evidence index: what happened,
@@ -45,7 +45,16 @@ export interface AuditorProjection {
   readonly note: string;
 }
 
-function firstLine(text: string, limit = 140): string {
+/**
+ * Collapses to one line and caps length. Applied ONLY to a broadcast's
+ * dedicated `clientHeadline` field -- never to its free-text `body`. SUSPECTED
+ * #1: `assertClientSafe` checks field names, not text content, so a body
+ * sanitized this way could still smuggle internal wording through a field
+ * that merely happens to be named safely. The fix is upstream of
+ * sanitization: only a structured field an approver wrote FOR this audience
+ * is ever a candidate at all.
+ */
+function sanitizeHeadline(text: string, limit = 140): string {
   const line = text.split("\n")[0].trim();
   return line.length <= limit ? line : line.slice(0, limit - 1) + "…";
 }
@@ -54,15 +63,34 @@ function firstLine(text: string, limit = 140): string {
  * The brand's view: approved operational facts and who approved them. No
  * contact data, no accommodation data, no internal risk notes, no credential
  * secrets, no raw counters.
+ *
+ * `broadcasts` is the raw (unfrozen) `BroadcastRecord[]`, not
+ * `c.comms.broadcasts` -- the frozen `CommsProjection` shape carries no
+ * `clientHeadline` field, and reusing `body` here is exactly the SUSPECTED #1
+ * leak: the last non-draft broadcast's internal free text becoming the
+ * client's headline regardless of which audience it was actually approved
+ * for.
  */
-export function toClientProjection(c: ConsoleProjection): ClientProjection {
+export function toClientProjection(
+  c: ConsoleProjection,
+  broadcasts: readonly BroadcastRecord[],
+): ClientProjection {
   const incidentCounts: Record<IncidentSeverity, number> = { S1: 0, S2: 0, S3: 0, S4: 0 };
   for (const incident of c.incidents) incidentCounts[incident.severity] += 1;
 
   let headline: string | null = null;
-  for (const broadcast of c.comms.broadcasts) {
-    if (broadcast.status === "drafted") continue;
-    headline = firstLine(broadcast.body);
+  let headlineAtSeq = -1;
+  for (const broadcast of broadcasts) {
+    // Two independent gates, both required: approved (not still a draft) FOR
+    // the client audience specifically, AND carrying the structured field an
+    // approver wrote for a brand to read. Neither gate alone is enough -- a
+    // client-audience broadcast with no `clientHeadline` supplies nothing,
+    // and a `clientHeadline` on a queue/staff broadcast is never reached.
+    if (broadcast.audience !== "client") continue;
+    if (broadcast.clientHeadline === null) continue;
+    if (broadcast.approvedAtSeq <= headlineAtSeq) continue;
+    headline = sanitizeHeadline(broadcast.clientHeadline);
+    headlineAtSeq = broadcast.approvedAtSeq;
   }
 
   return {
@@ -131,6 +159,8 @@ export interface NarrowInput {
   readonly console: ConsoleProjection;
   readonly station: StationContext | null;
   readonly evidence: readonly AuditorEvidenceRow[];
+  /** Raw broadcast records, so the client narrowing can read `clientHeadline`. */
+  readonly broadcasts: readonly BroadcastRecord[];
 }
 
 export function narrowFor(audience: AudienceClass, input: NarrowInput): AudiencePayload {
@@ -151,9 +181,9 @@ export function narrowFor(audience: AudienceClass, input: NarrowInput): Audience
     case "auditor":
       return toAuditorProjection(input.console, input.evidence);
     case "client":
-      return toClientProjection(input.console);
+      return toClientProjection(input.console, input.broadcasts);
     default:
-      return toClientProjection(input.console);
+      return toClientProjection(input.console, input.broadcasts);
   }
 }
 

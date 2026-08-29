@@ -243,6 +243,15 @@ export interface BroadcastRecord {
   readonly id: string;
   readonly audience: string;
   readonly body: string;
+  /**
+   * A short, structured sentence the approver explicitly wrote FOR the client
+   * audience -- never derived from `body`. `null` when the approval carried
+   * none, which is the common case for an internal/staff/queue broadcast.
+   * Only this field, and only on a broadcast approved for the "client"
+   * audience, may ever become the client projection's headline. See SUSPECTED
+   * #1: the internal `body`'s first line is not safe to show a brand.
+   */
+  readonly clientHeadline: string | null;
   readonly approvedBy: string | null;
   readonly adapter: string | null;
   readonly approvedAtSeq: number;
@@ -1082,6 +1091,10 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
         id: str(p, "broadcastId", "broadcast-" + String(seq)),
         audience: str(p, "audience"),
         body: str(p, "body"),
+        // A DEDICATED field, never taken from `body`. An approver who wants
+        // this broadcast to be able to supply the client headline has to
+        // write that sentence explicitly; nothing here infers it.
+        clientHeadline: optStr(p, "clientHeadline") ?? null,
         approvedBy: event.approvedBy ?? event.actorId,
         adapter: null,
         approvedAtSeq: seq,
