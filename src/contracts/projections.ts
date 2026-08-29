@@ -159,6 +159,18 @@ export interface ReadinessProjection {
 }
 
 /** The operator console. The richest audience; everything else is a subset. */
+/** A staff-opened claim against a credential -- CONFIRMED #14. Append-only:
+ *  `updates` never rewrites or removes an earlier entry. */
+export interface ClaimProjection {
+  readonly id: string;
+  readonly credentialCode: string;
+  readonly kind: string;
+  readonly narrative: string;
+  readonly status: string;
+  readonly openedAtSeq: number;
+  readonly updates: readonly { readonly seq: number; readonly status: string; readonly note: string }[];
+}
+
 export interface ConsoleProjection {
   readonly launchId: string;
   readonly name: string;
@@ -178,6 +190,16 @@ export interface ConsoleProjection {
   readonly readiness: ReadinessProjection;
   readonly policyVersion: number;
   readonly stationScriptVersion: number;
+  /**
+   * CONFIRMED #14. Optional so this is a strictly additive contract change --
+   * every existing reader of `ConsoleProjection` keeps compiling and working
+   * unchanged. Operator/auditor only: `toClientProjection` and
+   * `toStationProjection` (src/server/audience.ts) each build their own
+   * object literal field-by-field rather than spreading the console, so an
+   * added field here is never implicitly carried into either narrowed shape.
+   */
+  readonly media?: MediaProjection;
+  readonly claims?: readonly ClaimProjection[];
 }
 
 /** What a station phone sees. No commercial data, no client identities. */

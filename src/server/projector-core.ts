@@ -28,6 +28,7 @@ import type {
   ZoneType,
 } from "../contracts/events";
 import type {
+  ClaimProjection,
   CommsProjection,
   ConsoleProjection,
   IncidentProjection,
@@ -269,6 +270,30 @@ export interface MediaRecord {
   readonly consent: ConsentState;
 }
 
+export interface ClaimUpdateRecord {
+  readonly seq: number;
+  readonly status: string;
+  readonly note: string;
+}
+
+/**
+ * CONFIRMED #14: `ClaimOpened`/`ClaimUpdated` were written to the stream and
+ * then ignored by every reducer case -- a claim command answered "ok" and the
+ * console never changed. `status` and `kind` are free-text in the frozen
+ * command contract (`src/contracts/commands.ts`), so this stays free-text too
+ * rather than inventing an enum the contract does not have.
+ */
+export interface ClaimRecord {
+  readonly id: string;
+  readonly credentialCode: string;
+  readonly kind: string;
+  readonly narrative: string;
+  readonly status: string;
+  readonly openedAtSeq: number;
+  /** Append-only, in recorded order -- the same rule as everything else here. */
+  readonly updates: readonly ClaimUpdateRecord[];
+}
+
 export interface RequiredActionRecord {
   readonly kind: RequiredActionKind;
   readonly raisedAtSeq: number;
@@ -332,6 +357,7 @@ export interface ProjectorState {
   readonly staffAcknowledgements: number;
   readonly acknowledgedStations: readonly string[];
   readonly media: readonly MediaRecord[];
+  readonly claims: readonly ClaimRecord[];
 
   readonly staffingRequirements: readonly StaffingRequirementRecord[];
   readonly staffingPlanSeq: number | null;
@@ -390,6 +416,7 @@ export function initialState(tenantId = "", launchId = ""): ProjectorState {
     staffAcknowledgements: 0,
     acknowledgedStations: [],
     media: [],
+    claims: [],
     staffingRequirements: [],
     staffingPlanSeq: null,
     shifts: [],
@@ -1212,11 +1239,36 @@ export function reduce(state: ProjectorState, event: OperationalEvent): Projecto
         reportVersions: [...base.reportVersions, num(p, "version", base.reportVersions.length + 1)],
       };
 
+    case "ClaimOpened": {
+      const record: ClaimRecord = {
+        id: str(p, "claimId", "claim-" + String(seq)),
+        credentialCode: str(p, "credentialCode"),
+        kind: str(p, "kind"),
+        narrative: str(p, "narrative"),
+        status: "open",
+        openedAtSeq: seq,
+        updates: [],
+      };
+      return { ...base, claims: [...base.claims, record] };
+    }
+
+    case "ClaimUpdated": {
+      const id = str(p, "claimId");
+      const status = str(p, "status", "open");
+      const note = str(p, "note");
+      return {
+        ...base,
+        claims: base.claims.map((c) =>
+          c.id === id
+            ? { ...c, status, updates: [...c.updates, { seq, status, note }] }
+            : c,
+        ),
+      };
+    }
+
     case "PromiseBackingImpaired":
     case "PromiseBackingRestored":
     case "PromiseExpired":
-    case "ClaimOpened":
-    case "ClaimUpdated":
       return base;
 
     default:
@@ -1447,6 +1499,20 @@ function mediaProjection(state: ProjectorState): MediaProjection {
   };
 }
 
+/** CONFIRMED #14: `ClaimOpened`/`ClaimUpdated` are folded into `state.claims`
+ *  above; this is the read side that finally exposes them. */
+function claimProjections(state: ProjectorState): readonly ClaimProjection[] {
+  return state.claims.map((c) => ({
+    id: c.id,
+    credentialCode: c.credentialCode,
+    kind: c.kind,
+    narrative: c.narrative,
+    status: c.status,
+    openedAtSeq: c.openedAtSeq,
+    updates: c.updates.map((u) => ({ seq: u.seq, status: u.status, note: u.note })),
+  }));
+}
+
 function hoursOverlap(a: ShiftRecord, fromHour: string, toHour: string): boolean {
   if (a.callTime === "" || a.endTime === "" || fromHour === "" || toHour === "") return true;
   return a.callTime < toHour && a.endTime > fromHour;
@@ -1663,6 +1729,8 @@ export function toConsole(
     readiness: readinessProjection(state),
     policyVersion: state.policyVersion,
     stationScriptVersion: state.stationScriptVersion,
+    media: mediaProjection(state),
+    claims: claimProjections(state),
   };
 }
 
