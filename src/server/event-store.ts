@@ -141,6 +141,17 @@ function toStringList(value: unknown): readonly string[] {
   return out;
 }
 
+/**
+ * postgres.js types `sql.json()` against a structural JSON type that an
+ * interface cannot satisfy - interfaces get no implicit index signature - so a
+ * ConsoleProjection is rejected even though it is plain data. Serialising here
+ * and casting in SQL keeps the parameter a plain string and keeps the types
+ * honest, with no cast on our side.
+ */
+function jsonText(value: unknown): string {
+  return JSON.stringify(value ?? null) ?? "null";
+}
+
 function rowToEvent(tenantId: string, launchId: string, row: EventRow): OperationalEvent | null {
   const type = asEventType(row.type);
   // Unreachable in practice: every write goes through DraftEvent, whose type is
@@ -440,7 +451,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
              ${draft.occurredAt ?? input.nowIso}, ${input.nowIso},
              ${input.actorId}, ${input.actorRole},
              ${draft.approvedBy ?? null}, ${draft.authority ?? null}, ${draft.reason ?? null},
-             ${tx.json(draft.payload)})
+             ${jsonText(draft.payload)}::jsonb)
         `;
       }
 
@@ -476,7 +487,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
             (tenant_id, launch_id, audience_class, projector_version, through_seq, state, updated_at)
           values
             (${input.tenantId}, ${input.launchId}, ${audience}, ${PROJECTOR_VERSION},
-             ${throughSeq}, ${tx.json(payload)}, now())
+             ${throughSeq}, ${jsonText(payload)}::jsonb, now())
           on conflict (tenant_id, launch_id, audience_class, projector_version)
           do update set through_seq = excluded.through_seq,
                         state = excluded.state,
@@ -492,7 +503,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
             (tenant_id, launch_id, projector_version, seq, state)
           values
             (${input.tenantId}, ${input.launchId}, ${PROJECTOR_VERSION}, ${throughSeq},
-             ${tx.json(projected.console)})
+             ${jsonText(projected.console)}::jsonb)
           on conflict (tenant_id, launch_id, projector_version, seq) do nothing
         `;
       }
@@ -505,7 +516,7 @@ export async function appendEvents(input: AppendInput): Promise<AppendOutcome> {
           (tenant_id, launch_id, key, command_type, request_hash, through_seq, emitted)
         values
           (${input.tenantId}, ${input.launchId}, ${input.idempotencyKey}, ${input.commandType},
-           ${input.requestHash}, ${throughSeq}, ${tx.json(emitted)})
+           ${input.requestHash}, ${throughSeq}, ${jsonText(emitted)}::jsonb)
       `;
 
       outcome = { ok: true, throughSeq, emitted, replayed: false };
