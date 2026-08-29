@@ -35,18 +35,30 @@ export function GuestPass({ code }: { code: string }) {
   }
 
   if (state.kind === "unavailable") {
+    // A real "no such pass" answer from the server is not a failure on our end,
+    // and it deserves its own honest, non-alarming copy rather than the
+    // degraded-transport message below. Everything else here — an unreachable
+    // endpoint, a bad status, a body we cannot parse — is a genuine failure of
+    // this page to load, and is reported as one.
+    const notFound = state.reason === "not_found";
     return (
       <main className="gp">
         <div className="gp-inner">
           <p className="gp-brand">Stanchion</p>
           <div className="gp-banner gp-tone-done">
-            <h1>We cannot show your pass right now</h1>
-            <p className="gp-promise">This is a problem at our end, not with your place in line.</p>
+            <h1>
+              {notFound ? "We do not recognize this pass code" : "We cannot show your pass right now"}
+            </h1>
+            <p className="gp-promise">
+              {notFound
+                ? "This code does not match a pass on this launch."
+                : "This is a problem at our end, not with your place in line."}
+            </p>
           </div>
           <p className="gp-detail">
-            Your position is not affected by this page failing to load. Please show this screen, or
-            your pass code, to any crew member in a marked vest and they can tell you where you
-            stand.
+            {notFound
+              ? "Double-check the code, or show this screen and the code to any crew member in a marked vest and they can look up your position directly."
+              : "Your position is not affected by this page failing to load. Please show this screen, or your pass code, to any crew member in a marked vest and they can tell you where you stand."}
           </p>
           <div className="gp-block">
             <p className="gp-label">Your pass code</p>
