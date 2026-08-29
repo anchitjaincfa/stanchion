@@ -102,21 +102,25 @@ export interface ReplaySource extends FrozenReportSource {
 /**
  * The as-of read endpoint.
  *
- * AGENTS.md fixes the polling endpoint (`/console?since=N`) and the command
- * endpoint, but does not name an as-of read. This is the single place the shape
- * is assumed, so an integrator changes one constant rather than nine call sites.
+ * `POST /api/launches/{id}/queries` is the one read path the runtime-data
+ * workstream actually publishes — see AGENTS.md and the route itself. It takes
+ * a body of `{ audience, view?, asOfSeq? }`; `view` only means something for
+ * the station audience (it names the station), which after-action never asks
+ * for by identity, so it is omitted here.
  */
-export function asOfUrl(request: AsOfRequest): string {
-  const params = new URLSearchParams({
-    view: "console",
-    audience: request.audience,
-    asOf: String(request.seq),
-  });
-  if (request.audience === "client") params.set("view", "client");
-  if (request.audience === "station") params.set("view", "station");
-  return "/api/launches/" + encodeURIComponent(request.launchId) + "/projection?" + params.toString();
+export function queriesUrl(launchId: string): string {
+  return "/api/launches/" + encodeURIComponent(launchId) + "/queries";
 }
 
+/**
+ * There is no live endpoint yet for the list of frozen report versions — the
+ * queries endpoint answers one audience-narrowed *state*, not a version
+ * ledger, and `ConsoleProjection` does not carry one. Until the runtime-data
+ * workstream publishes one, this intentionally keeps pointing at a route that
+ * does not exist, so `createFallbackSource` falls back to the fixture honestly
+ * (with the visible banner) rather than this file inventing data server-side
+ * state cannot yet back.
+ */
 export function reportVersionsUrl(launchId: string): string {
   return "/api/launches/" + encodeURIComponent(launchId) + "/projection?view=report-versions";
 }
@@ -149,6 +153,66 @@ async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
     );
   }
   return (await response.json()) as unknown;
+}
+
+interface QueriesRequestBody {
+  readonly audience: AudienceClass;
+  readonly asOfSeq: number;
+}
+
+async function postQueries(
+  launchId: string,
+  payload: QueriesRequestBody,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(queriesUrl(launchId), {
+    method: "POST",
+    signal,
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new ProjectionUnavailableError(
+      "Projection read failed with HTTP " + String(response.status),
+      response.status,
+    );
+  }
+  const body = (await response.json()) as unknown;
+  const record = asRecord(body);
+  if (record === null || record["ok"] !== true) {
+    throw new ProjectionUnavailableError("Projection read did not answer ok: true", 502);
+  }
+  return body;
+}
+
+/**
+ * `state` normally arrives already decoded, but a jsonb column read through a
+ * layer that does not know its shape can hand it back as a JSON-encoded
+ * string instead of the parsed value. Rather than let that surface as
+ * "field X is missing" deep inside a report, unwrap it once, here, and fall
+ * back to the raw value untouched if it turns out not to be JSON at all.
+ */
+function parseMaybeJsonString(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * The auditor audience is served `AuditorProjection` — `{ console, evidence,
+ * note }` — not a bare `ConsoleProjection`. Every consumer in this workstream
+ * (report, replay, claims) reads console-shaped fields straight off the
+ * snapshot, so the auditor case is unwrapped to its `.console` here, once,
+ * rather than in each of those call sites.
+ */
+function unwrapAuditorConsole(audience: AudienceClass, state: unknown): unknown {
+  if (audience !== "auditor") return state;
+  const record = asRecord(state);
+  if (record === null || !("console" in record)) return state;
+  return record["console"];
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -229,11 +293,15 @@ export function createHttpSource(options: HttpSourceOptions = {}): ReplaySource 
   const signal = options.fetchSignal;
 
   const readAsOf = async (request: AsOfRequest): Promise<SnapshotEnvelope> => {
-    const body = await getJson(asOfUrl(request), signal);
+    const body = await postQueries(
+      request.launchId,
+      { audience: request.audience, asOfSeq: request.seq },
+      signal,
+    );
     const record = asRecord(body);
     if (!record) throw new ProjectionUnavailableError("Projection response was not an object", 502);
     const raw: RawEnvelope = record;
-    const state = raw.state ?? null;
+    const state = parseMaybeJsonString(raw.state ?? null);
     const forbidden = findForbiddenFields(request.audience, state);
     if (forbidden.length > 0) {
       throw new ProjectionUnavailableError(
@@ -241,11 +309,12 @@ export function createHttpSource(options: HttpSourceOptions = {}): ReplaySource 
         500,
       );
     }
+    const unwrapped = unwrapAuditorConsole(request.audience, state);
     return {
       projectorVersion: typeof raw.projectorVersion === "number" ? raw.projectorVersion : 0,
       throughSeq: typeof raw.throughSeq === "number" ? raw.throughSeq : request.seq,
       requestedSeq: request.seq,
-      snapshot: snapshotFor(request.audience, state),
+      snapshot: snapshotFor(request.audience, unwrapped),
       origin: "api",
     };
   };
