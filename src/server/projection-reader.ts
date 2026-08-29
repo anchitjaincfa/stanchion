@@ -12,6 +12,7 @@
  * Neither path ever returns an event. The projection is the boundary.
  */
 import { PROJECTOR_VERSION } from "../contracts/projections";
+import type { ConsoleProjection } from "../contracts/projections";
 import type { Clock } from "../kernel/ports/clock";
 import type { AudienceClass } from "../kernel/ports/command-bus";
 import type {
@@ -25,6 +26,7 @@ import { fixtureGeneration } from "./config";
 import { loadEvents, readCurrentProjection, readStreamHead, toEvidence } from "./event-store";
 import { project } from "./projector";
 import { buildStationContext } from "./projector-core";
+import type { ProjectorState } from "./projector-core";
 
 export class LaunchNotFoundError extends Error {
   constructor(launchId: string) {
@@ -151,4 +153,23 @@ export function createProjectionReader(deps: ProjectionReaderDeps): ProjectionRe
 /** Used by /api/health, which has no launch in hand. */
 export function configuredFixtureGeneration(): number {
   return fixtureGeneration();
+}
+
+/**
+ * The full, unredacted `ProjectorState` alongside the operator
+ * `ConsoleProjection`, for the rare server-side caller that must build its
+ * OWN redaction rather than pick one of the four audience classes -- today,
+ * only the public guest pass (`/api/pass/{code}`), which has no session and
+ * therefore no `AudienceClass` to ask `currentView` for. Nothing returned
+ * here is safe to hand to a browser directly; the caller redacts it.
+ */
+export async function currentRawView(
+  tenantId: string,
+  launchId: string,
+  clock: Clock,
+): Promise<{ readonly state: ProjectorState; readonly console: ConsoleProjection } | null> {
+  const head = await readStreamHead(tenantId, launchId);
+  if (head === null) return null;
+  const events = await loadEvents(tenantId, launchId, null);
+  return project({ events, nowIso: clock.now(), fixtureGeneration: head.fixtureGeneration });
 }
