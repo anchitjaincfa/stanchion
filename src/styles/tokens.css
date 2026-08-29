@@ -1,0 +1,43 @@
+/*
+ * Design tokens. Frozen: workstreams compose these, never redefine them.
+ *
+ * The palette is deliberately closer to a control room than a marketing site.
+ * This product is read at 6am on a phone, outdoors, by someone deciding whether
+ * to hold a gate, so contrast and state legibility beat brand personality.
+ */
+:root {
+  color-scheme: light dark;
+
+  --s-bg: #0b0d10;
+  --s-surface: #14171c;
+  --s-surface-2: #1b1f26;
+  --s-surface-3: #232830;
+  --s-border: #2c323c;
+  --s-border-strong: #3d4550;
+
+  --s-text: #e8ecf1;
+  --s-text-dim: #9aa4b2;
+  --s-text-faint: #6b7480;
+
+  --s-accent: #f0b429;
+  --s-accent-ink: #1a1400;
+
+  /* Zone and promise states. These carry meaning; do not restyle per surface. */
+  --s-open: #3fb950;
+  --s-constrained: #d29922;
+  --s-hold: #f85149;
+  --s-evacuate: #ff6ac1;
+
+  --s-firm: #3fb950;
+  --s-at-risk: #d29922;
+  --s-forecast: #58a6ff;
+  --s-frozen: #a371f7;
+
+  --s-radius: 6px;
+  --s-radius-lg: 10px;
+  --s-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --s-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
+
+  --s-gap: 12px;
+  --s-pad: 16px;
+}
