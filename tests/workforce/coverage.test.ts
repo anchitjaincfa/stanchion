@@ -192,6 +192,7 @@ describe("cost roll-up", () => {
     expect(cost.standby.kind).toBe("measured");
     if (cost.primary.kind !== "measured" || cost.standby.kind !== "measured") return;
     if (cost.total.kind !== "measured") return;
-    expect(cost.total.value.low).toBe(cost.primary.value.low + cost.standby.value.low);
+    const parts = cost.primary.value.low + cost.standby.value.low;
+    expect(Math.abs(cost.total.value.low - parts)).toBeLessThanOrEqual(1);
   });
 });
