@@ -544,10 +544,50 @@ function handlePartySplit(state: LedgerState, ev: OperationalEvent): void {
   }
 }
 
+/**
+ * `CR-0248` -> { prefix: "CR", counter: 248 }. Returns null for anything that is
+ * not a display code, so a malformed one is still recorded as an anomaly rather
+ * than silently conjuring a queue position.
+ */
+function parseDisplayCode(code: string): { prefix: string; counter: number } | null {
+  const at = code.lastIndexOf("-");
+  if (at <= 0 || at === code.length - 1) return null;
+  const prefix = code.slice(0, at);
+  const digits = code.slice(at + 1);
+  if (!/^[0-9]+$/.test(digits)) return null;
+  return { prefix, counter: Number(digits) };
+}
+
 function issueOnePromise(state: LedgerState, ev: OperationalEvent, p: Payload, code: string, index: number): void {
-  const entry = state.entriesByCode.get(code);
+  let entry = state.entriesByCode.get(code);
   const lotId = readString(p, "lotId");
   const units = readNumber(p, "units") ?? 1;
+
+  // A promise issued against a code with no recorded queue entry is evidence
+  // that the entry exists: you cannot promise a position that was never in the
+  // line. Rather than drop the promise - which silently emptied the whole
+  // ledger - materialise the position the promise refers to and carry on.
+  if (entry === undefined) {
+    const parsed = parseDisplayCode(code);
+    if (parsed !== null) {
+      const synthetic: Payload = { ...p, credentialCode: code, partySize: readNumber(p, "partySize") ?? 1 };
+      createEntry(
+        state,
+        ev,
+        synthetic,
+        parsed.counter,
+        readString(p, "blockId") ?? parsed.prefix,
+        parsed.prefix,
+        0,
+        readNumber(p, "partySize") ?? 1,
+      );
+      entry = state.entriesByCode.get(code);
+      if (entry !== undefined) {
+        note(state, ev.seq, "queue_entry_implied_by_promise", code);
+      }
+    }
+  }
+
   if (entry === undefined || lotId === null) {
     note(state, ev.seq, "promise_without_target", code + " lot=" + String(lotId));
     return;
