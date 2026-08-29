@@ -14,7 +14,7 @@
  * command bus returned. It is deliberately labelled as session-local rather
  * than presented as the launch's counter record.
  */
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ZoneProjection } from "../../../contracts/projections";
 import { useActor } from "../components/actor";
 import { Field, Panel, Problem } from "../components/chrome";
@@ -198,8 +198,8 @@ export function CounterPanel({
                   (correction) => correction.counterEventSeq === entry.recordedSeq,
                 );
                 return (
-                  <>
-                    <tr key={entry.localId} className={applied.length > 0 ? "is-superseded" : undefined}>
+                  <Fragment key={entry.localId}>
+                    <tr className={applied.length > 0 ? "is-superseded" : undefined}>
                       <td className="lo-mono">{entry.recordedSeq ?? "—"}</td>
                       <td>{entry.zoneId}</td>
                       <td className="lo-mono">{entry.direction}</td>
@@ -231,7 +231,7 @@ export function CounterPanel({
                         </td>
                       </tr>
                     ))}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>

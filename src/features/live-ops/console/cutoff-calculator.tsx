@@ -52,7 +52,6 @@ export function CutoffCalculator({
 
   const saleable = snapshot.inventory.byState.saleable ?? 0;
   const bufferMetric = snapshot.ledger.safetyBuffer;
-  const bufferKnown = isMeasured(bufferMetric);
 
   const defaultPrefix =
     snapshot.ledger.contiguousFirmThrough !== null
@@ -65,7 +64,9 @@ export function CutoffCalculator({
   const [lastCounter, setLastCounter] = useState(String(defaultLast));
   const [assumedPartySize, setAssumedPartySize] = useState("1");
   const [perPersonLimit, setPerPersonLimit] = useState("1");
-  const [bufferOverride, setBufferOverride] = useState(bufferKnown ? String(bufferMetric.value) : "");
+  const [bufferOverride, setBufferOverride] = useState(
+    isMeasured(bufferMetric) ? String(bufferMetric.value) : "",
+  );
   const [methodId, setMethodId] = useState("bag_check_magnetometer");
   const [serviceMinutes, setServiceMinutes] = useState("60");
   const [reason, setReason] = useState("");
@@ -181,7 +182,7 @@ export function CutoffCalculator({
           label="Safety buffer"
           htmlFor="lo-cut-buffer"
           hint={
-            bufferKnown ? (
+            isMeasured(bufferMetric) ? (
               <>
                 <ProvenanceChip tag={bufferMetric.provenance} /> from the ledger projection.
               </>

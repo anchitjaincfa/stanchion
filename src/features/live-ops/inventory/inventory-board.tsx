@@ -92,8 +92,12 @@ function InventoryBoard({ launchId }: { launchId: string }) {
       setProblem("Select a lot.");
       return;
     }
-    if (check === null || !check.ok) {
-      setProblem(check === null ? "Select a lot." : check.message);
+    if (check === null) {
+      setProblem("Select a lot.");
+      return;
+    }
+    if (!check.ok) {
+      setProblem(check.message);
       return;
     }
     const parsedUnits = Number(units);
