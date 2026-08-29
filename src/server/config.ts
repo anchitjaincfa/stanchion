@@ -25,7 +25,13 @@ export const SESSION_MAX_AGE_SEC = 60 * 60 * 12;
  * every table) but the demo only ever has one tenant, and it is derived from
  * the signed session, never from a request body or a query string.
  */
-export const DEMO_TENANT_ID = "demo";
+// Must match src/demo/constants.ts: the seeder writes rows under this id and
+// the session reads them back. They diverged during parallel development and
+// nothing rendered, because tenancy is genuinely enforced by composite keys.
+export const DEMO_TENANT_ID = "tenant_cinder";
+
+/** The single seeded launch. Matches src/demo/constants.ts. */
+export const DEMO_LAUNCH_ID = "launch_cinder_rook_la_2026_08_29";
 
 /**
  * Minutes of service time held back from the close so the last promise is not
