@@ -13,19 +13,15 @@ export type DemoRole = (typeof DEMO_ROLES)[number];
 export const DEFAULT_DEMO_ROLE: DemoRole = "supervisor";
 
 /**
- * Cookie the session endpoint sets. `POST /api/session/role` belongs to the
- * runtime workstream; this name is the contract between us. If the endpoint
- * writes a different cookie the switcher still works — it just opens on the
- * default role instead of the one in effect.
+ * `POST /api/session/role` belongs to the runtime workstream: it rotates the
+ * one signed `stanchion_session` cookie (`@/server/session`) that every
+ * operational API also reads. There is deliberately no second, unsigned role
+ * cookie here — the demo layout renders navigation from that same signed
+ * session (`currentSession()`), so the chrome and the APIs can never disagree
+ * about who is looking.
  */
-export const DEMO_ROLE_COOKIE = "stanchion_role";
-
 export const ROLE_ENDPOINT = "/api/session/role";
 export const RESET_ENDPOINT = "/api/demo/reset";
-
-export function parseDemoRole(value: string | undefined | null): DemoRole {
-  return DEMO_ROLES.includes(value as DemoRole) ? (value as DemoRole) : DEFAULT_DEMO_ROLE;
-}
 
 export interface RoleDescriptor {
   readonly id: DemoRole;

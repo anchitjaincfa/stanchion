@@ -1,14 +1,17 @@
 /**
  * The shell every demo view sits inside.
  *
- * The role comes from a cookie the session endpoint sets, which makes this
- * layout dynamic. That is the correct trade: a cached shell would show the
- * wrong audience to the visitor who just switched.
+ * The role comes from the same signed `stanchion_session` cookie every
+ * operational API reads (`currentSession()` in `@/server/session`), which
+ * makes this layout dynamic. That is the correct trade: a cached shell would
+ * show the wrong audience to the visitor who just switched. There is
+ * deliberately no second, unsigned role cookie here — the chrome and the APIs
+ * must always agree on who is looking, or the nav offers routes the server
+ * then refuses.
  */
 import type { ReactNode } from "react";
-import { cookies } from "next/headers";
 import { DemoShell } from "@/features/platform/demo-shell";
-import { DEMO_ROLE_COOKIE, parseDemoRole } from "@/features/platform/session";
+import { currentSession } from "@/server/session";
 
 export default async function DemoLaunchLayout({
   children,
@@ -18,11 +21,10 @@ export default async function DemoLaunchLayout({
   params: Promise<{ launchId: string }>;
 }) {
   const { launchId } = await params;
-  const store = await cookies();
-  const role = parseDemoRole(store.get(DEMO_ROLE_COOKIE)?.value);
+  const session = await currentSession();
 
   return (
-    <DemoShell launchId={launchId} role={role}>
+    <DemoShell launchId={launchId} role={session.role}>
       {children}
     </DemoShell>
   );
