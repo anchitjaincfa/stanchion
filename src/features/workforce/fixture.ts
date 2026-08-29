@@ -275,7 +275,7 @@ export const RISK_ROWS: readonly RiskRow[] = [
     phase: "egress",
     influence: "management",
     hazard: "Crowd managers have not walked the secondary egress route with venue security.",
-    evidence: null === null ? "Brief plan 2026-09-14." : "",
+    evidence: "Brief plan 2026-09-14.",
     severity: 4,
     likelihood: 2,
     mitigation: "Joint walk in the 07:30 brief; crowd managers sign the egress annex.",
