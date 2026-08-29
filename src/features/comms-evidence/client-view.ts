@@ -104,7 +104,7 @@ export function buildClientView(projection: ClientProjection): ClientView {
           "cutoff",
           "Cutoff position",
           projection.cutoffThrough,
-          "The last position eligible to be served. Everyone after it has been told they will not be served today.",
+          "The last position eligible to be served under the current policy. This is an eligibility line, not a record of who has been contacted.",
         ),
     textFact(
       "cutoffApprovedBy",
@@ -119,6 +119,32 @@ export function buildClientView(projection: ClientProjection): ClientView {
         ? "A cutoff is in force with no approver recorded. This must be resolved before the launch report is frozen."
         : null,
     ),
+    // Deliberately a separate fact from "Cutoff position". An approved cutoff
+    // is a policy decision; it is not evidence that anyone was contacted. This
+    // fact reports only what this projection actually carries evidence of: a
+    // manually published update (see `lastUpdateHeadline`). It never infers an
+    // attempt or a delivery from the cutoff's existence alone.
+    projection.cutoffThrough === null
+      ? textFact(
+          "cutoffCommunication",
+          "Communication to parties after cutoff",
+          "not applicable",
+          "No cutoff is in force, so there is nothing to communicate about it.",
+        )
+      : projection.lastUpdateHeadline === null
+        ? textFact(
+            "cutoffCommunication",
+            "Communication to parties after cutoff",
+            "no announcement recorded",
+            "No manual announcement has been published on this launch. Delivery to parties after the cutoff cannot be confirmed from this view.",
+            "A cutoff is in force but nothing has been published announcing it. Delivery to affected parties cannot be confirmed.",
+          )
+        : textFact(
+            "cutoffCommunication",
+            "Communication to parties after cutoff",
+            "accepted — delivery unverified",
+            'A manual announcement has been published (see "Latest published update"). Acceptance by the messaging system is not proof that any individual guest received it.',
+          ),
     {
       key: "unitsReserved",
       label: "Units reserved",
