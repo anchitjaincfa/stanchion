@@ -2,6 +2,7 @@
 
 /** Live-ops surface navigation and the polling status strip. */
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { PollState } from "../lib/polling";
 import { ActorBar } from "./actor";
 
@@ -17,7 +18,7 @@ export function LiveOpsTopBar(props: {
   launchId: string;
   title: string;
   current: string;
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="lo-top lo-noprint">
