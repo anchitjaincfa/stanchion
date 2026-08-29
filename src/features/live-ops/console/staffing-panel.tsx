@@ -6,18 +6,35 @@
  * Required, assigned and standby stay three separate columns. A single
  * "coverage" percentage would let a shift with nobody on it average away
  * against a shift that is over-staffed.
+ *
+ * The gap count and the guidance figures are `Metric<T>`, not bare numbers
+ * (see `../lib/staffing-metrics`): the gap count is DERIVED with its formula,
+ * and crowd-manager/security guidance render `unavailable(...)` rather than a
+ * fabricated 0 when the projection has none.
  */
 import type { StaffingProjection } from "../../../contracts/projections";
-import { isMeasured } from "../../../kernel/ports/provenance";
-import { Panel, ProvenanceChip } from "../components/chrome";
+import { MetricFigure, Panel, ProvenanceChip } from "../components/chrome";
+import { staffingGapCountMetric } from "../lib/staffing-metrics";
 
-export function StaffingPanel({ staffing }: { staffing: StaffingProjection }) {
-  const short = staffing.buckets.filter((bucket) => bucket.assigned < bucket.required);
+export function StaffingPanel({
+  staffing,
+  throughSeq,
+}: {
+  staffing: StaffingProjection;
+  throughSeq: number;
+}) {
+  const gapMetric = staffingGapCountMetric(staffing, throughSeq);
+  const gapCount = gapMetric.kind === "measured" ? gapMetric.value : 0;
 
   return (
     <Panel
       title="Staffing on station"
-      sub={short.length === 0 ? "no gaps" : String(short.length) + " gaps"}
+      sub={
+        <>
+          {gapCount === 0 ? "no gaps" : String(gapCount) + " gaps"}{" "}
+          {gapMetric.kind === "measured" ? <ProvenanceChip tag={gapMetric.provenance} /> : null}
+        </>
+      }
       className="lo-col-6"
     >
       {staffing.buckets.length === 0 ? (
@@ -57,40 +74,26 @@ export function StaffingPanel({ staffing }: { staffing: StaffingProjection }) {
               })}
             </tbody>
           </table>
+          <p className="lo-note">
+            <ProvenanceChip tag="OBSERVED" /> Required, assigned and standby are recorded from the
+            published staffing plan as of seq {throughSeq}. A shift with nothing assigned is a real
+            zero, not an unmeasured field.
+          </p>
         </div>
       )}
 
       <div className="lo-row">
-        <div className="lo-fig">
-          <dt>Crowd managers required</dt>
-          <dd className={isMeasured(staffing.crowdManagerRequirement) ? "is-small" : "is-absent"}>
-            {isMeasured(staffing.crowdManagerRequirement)
-              ? String(staffing.crowdManagerRequirement.value)
-              : "unavailable"}
-          </dd>
-          {isMeasured(staffing.crowdManagerRequirement) ? (
-            <div className="lo-fig-meta">
-              <ProvenanceChip tag={staffing.crowdManagerRequirement.provenance} />{" "}
-              {staffing.crowdManagerRequirement.source ?? ""}
-            </div>
-          ) : null}
-        </div>
-        <div className="lo-fig">
-          <dt>Security guidance</dt>
-          <dd className={isMeasured(staffing.securityGuidance) ? "is-small" : "is-absent"}>
-            {isMeasured(staffing.securityGuidance)
-              ? String(staffing.securityGuidance.value.low) +
-                "–" +
-                String(staffing.securityGuidance.value.high)
-              : "unavailable"}
-          </dd>
-          {isMeasured(staffing.securityGuidance) ? (
-            <div className="lo-fig-meta">
-              <ProvenanceChip tag={staffing.securityGuidance.provenance} /> A guidance range, not a
-              legal minimum.
-            </div>
-          ) : null}
-        </div>
+        <MetricFigure
+          label="Crowd managers required"
+          metric={staffing.crowdManagerRequirement}
+          format={(value) => String(value)}
+        />
+        <MetricFigure
+          label="Security guidance"
+          metric={staffing.securityGuidance}
+          format={(value) => String(value.low) + "–" + String(value.high)}
+          hint="A guidance range, not a legal minimum."
+        />
       </div>
 
       {staffing.conflicts.length > 0 ? (

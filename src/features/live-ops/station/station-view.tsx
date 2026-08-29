@@ -46,10 +46,17 @@ function StationView({ launchId, station }: { launchId: string; station: string 
   const [notice, setNotice] = useState<string | null>(null);
 
   const snapshot = state.snapshot;
-  const leak = useMemo(
-    () => (snapshot === null ? null : inspectStationPayload(snapshot)),
-    [snapshot],
-  );
+  // The tripwire has to run on whatever the server actually sent, not only on
+  // a payload that already parsed as a StationProjection — a wrong-audience
+  // payload is exactly the case that fails `readStationSnapshot`'s shape
+  // guard, and that must not read as "still waiting".
+  const rawCandidate = state.rawSnapshot;
+  const leak = useMemo(() => {
+    if (snapshot !== null) return inspectStationPayload(snapshot);
+    if (rawCandidate !== null && rawCandidate !== undefined) return inspectStationPayload(rawCandidate);
+    return null;
+  }, [snapshot, rawCandidate]);
+  const tripwireFired = snapshot === null && leak !== null && !leak.clean;
 
   const acknowledge = async (): Promise<void> => {
     setProblem(null);
@@ -79,11 +86,11 @@ function StationView({ launchId, station }: { launchId: string; station: string 
 
       <div className="lo-phone-page">
         <div className="lo-phone">
-          {snapshot === null ? (
+          {snapshot === null && !tripwireFired ? (
             <div className="lo-phone-foot">
               <p className="lo-note is-strong">Waiting for the station projection.</p>
               <p className="lo-note">
-                Polling <code>?view=station&amp;station={station}</code> at since{" "}
+                Polling <code>?audience=station&amp;station={station}</code> at since{" "}
                 {String(state.since)}. Nothing is rendered from an unrecognised payload.
               </p>
               <p className="lo-note">{state.error ?? "no transport error"}</p>
@@ -101,7 +108,7 @@ function StationView({ launchId, station }: { launchId: string; station: string 
                 Unexpected top-level keys: {leak.unexpectedTopLevel.join(", ") || "none"}.
               </p>
             </div>
-          ) : (
+          ) : snapshot !== null ? (
             <>
               <div className="lo-phone-top">
                 <span className="lo-station-name">{snapshot.station}</span>
@@ -174,7 +181,7 @@ function StationView({ launchId, station }: { launchId: string; station: string 
                 {notice !== null ? <p className="lo-ok">{notice}</p> : null}
               </div>
             </>
-          )}
+          ) : null}
         </div>
       </div>
 
