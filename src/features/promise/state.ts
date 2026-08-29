@@ -152,7 +152,19 @@ function observationMs(ev: OperationalEvent, p: Payload, ...keys: readonly strin
 /** Withdrawal eats unpromised stock first. It must never silently take a promise. */
 const WITHDRAW_ORDER = ["saleable", "inspected", "received", "held", "staff_allocated", "reserved"] as const;
 
-function applyWithdrawal(lot: Lot, units: number): { fromReserved: number } {
+/**
+ * Movement is CLAMPED to the stock the lot actually holds, exactly as the
+ * console projector clamps it (`src/server/projector-core.ts`, InventoryWithdrawn).
+ *
+ * Adding the unmatched excess to `withdrawn` invents units: it makes the lot's
+ * totals larger than anything ever received, and it makes the two projectors
+ * report different physical truths for the same recorded event, so the console
+ * and the after-action report would disagree about how much stock existed. The
+ * honest record is that the withdrawal was declared for more than we hold: move
+ * what is there, mark the lot as carrying an unresolved physical discrepancy,
+ * and report the shortfall as an OBSERVED anomaly.
+ */
+function applyWithdrawal(lot: Lot, units: number): { fromReserved: number; shortfall: number } {
   let remaining = units;
   let fromReserved = 0;
   for (const bucket of WITHDRAW_ORDER) {
@@ -169,9 +181,8 @@ function applyWithdrawal(lot: Lot, units: number): { fromReserved: number } {
   if (remaining > 0) {
     // Physically impossible against what we hold: a discrepancy, not a transfer.
     lot.physicalDiscrepancy = true;
-    lot.counts.withdrawn += remaining;
   }
-  return { fromReserved };
+  return { fromReserved, shortfall: remaining };
 }
 
 function mapToQueueState(to: string): QueueEntryState | null {
@@ -454,9 +465,25 @@ function handlePartySplit(state: LedgerState, ev: OperationalEvent): void {
 
   const codes = readStringList(p, "childCodes");
   const live = livePromisesFor(state, parent.entryId);
-  let remainingUnits = live.reduce((a, b) => a + b.units, 0);
   const limit = state.policy ? state.policy.perPersonLimit : 1;
-  const template = live.length > 0 ? live[0] : null;
+
+  /**
+   * EACH PROMISE IS SPLIT SEPARATELY, KEEPING ITS OWN LOT AND VARIANT.
+   *
+   * Pooling the units of every live promise and then cloning the FIRST
+   * promise's lot and variant onto every child detaches the reservation from
+   * the promise: a party holding two units on lot_a and one on lot_q would end
+   * up with children all claiming lot_a while three units of physical stock
+   * still sit reserved across two lots. The lot totals and the promise totals
+   * would each look correct on their own and disagree with each other, which is
+   * precisely the "reserved inventory can no longer be matched to physical
+   * stock" condition the ledger is supposed to detect rather than cause.
+   *
+   * Splitting cannot create entitlement, so each child still takes at most
+   * `size * per_person_limit` units in total across all the promises it
+   * inherits, and the sum over children can only fall.
+   */
+  const sources = live.map((promise) => ({ promise, remaining: promise.units }));
   for (const promise of live) promise.status = "superseded";
 
   parent.supersededBySplit = true;
@@ -502,45 +529,52 @@ function handlePartySplit(state: LedgerState, ev: OperationalEvent): void {
     state.entriesById.set(child.entryId, child);
     state.entriesByCode.set(child.credentialCode, child);
 
-    if (template !== null && remainingUnits > 0) {
-      const take = Math.min(remainingUnits, size * limit);
-      remainingUnits -= take;
-      if (take > 0) {
-        attachPromise(state, {
-          promiseId: template.promiseId + "#" + String(i + 1),
-          entryId: child.entryId,
-          credentialCode: child.credentialCode,
-          entitlementPoolId: child.entitlementPoolId,
-          policyVersion: template.policyVersion,
-          lotId: template.lotId,
-          variantId: template.variantId,
-          units: take,
-          variantGuaranteed: template.variantGuaranteed,
-          override: template.override,
-          approvedBy: template.approvedBy,
-          authority: template.authority,
-          conditions: template.conditions.slice(),
-          expiresAt: template.expiresAt,
-          issuedSeq: template.issuedSeq,
-          basisSeq: ev.seq,
-          status: "firm",
-          impairments: [],
-          explicitlyImpaired: template.explicitlyImpaired,
-          derivedFromPromiseId: template.promiseId,
-          guestMessage: template.guestMessage,
-          staffScript: template.staffScript,
-        });
-      }
+    let childCapacity = size * limit;
+    for (const source of sources) {
+      if (childCapacity <= 0) break;
+      const take = Math.min(source.remaining, childCapacity);
+      if (take <= 0) continue;
+      source.remaining -= take;
+      childCapacity -= take;
+      const template = source.promise;
+      attachPromise(state, {
+        promiseId: template.promiseId + "#" + String(i + 1),
+        entryId: child.entryId,
+        credentialCode: child.credentialCode,
+        entitlementPoolId: child.entitlementPoolId,
+        policyVersion: template.policyVersion,
+        // The child's backing is the parent promise's backing. Never another
+        // promise's lot.
+        lotId: template.lotId,
+        variantId: template.variantId,
+        units: take,
+        variantGuaranteed: template.variantGuaranteed,
+        override: template.override,
+        approvedBy: template.approvedBy,
+        authority: template.authority,
+        conditions: template.conditions.slice(),
+        expiresAt: template.expiresAt,
+        issuedSeq: template.issuedSeq,
+        basisSeq: ev.seq,
+        status: "firm",
+        impairments: [],
+        explicitlyImpaired: template.explicitlyImpaired,
+        derivedFromPromiseId: template.promiseId,
+        guestMessage: template.guestMessage,
+        staffScript: template.staffScript,
+      });
     }
   }
-  if (remainingUnits > 0 && template !== null) {
-    // Undistributable remainder goes back to free stock rather than vanishing.
-    const lot = state.lots.get(template.lotId);
-    if (lot) {
-      const give = Math.min(lot.counts.reserved, remainingUnits);
-      lot.counts.reserved -= give;
-      lot.counts.saleable += give;
-    }
+
+  // Anything the children could not absorb goes back to free stock on THE LOT
+  // THAT WAS HOLDING IT, so the release lands where the reservation was.
+  for (const source of sources) {
+    if (source.remaining <= 0) continue;
+    const lot = state.lots.get(source.promise.lotId);
+    if (!lot) continue;
+    const give = Math.min(lot.counts.reserved, source.remaining);
+    lot.counts.reserved -= give;
+    lot.counts.saleable += give;
   }
 }
 
@@ -833,6 +867,21 @@ export function buildLedgerState(events: readonly OperationalEvent[]): LedgerSta
         if (lotId === null || units === null) break;
         const lot = getLot(state, lotId, readString(p, "variantId") ?? "");
         const result = applyWithdrawal(lot, units);
+        if (result.shortfall > 0) {
+          note(
+            state,
+            ev.seq,
+            "withdrawal_exceeded_physical_stock",
+            lotId +
+              ": withdrawal declared " +
+              String(units) +
+              " unit(s) but only " +
+              String(units - result.shortfall) +
+              " were held; " +
+              String(result.shortfall) +
+              " unit(s) unaccounted for and the lot is flagged as a physical discrepancy",
+          );
+        }
         if (result.fromReserved > 0) {
           note(
             state,
@@ -955,23 +1004,38 @@ export function buildLedgerState(events: readonly OperationalEvent[]): LedgerSta
         break;
       }
 
+      /**
+       * A promise expires only AFTER the grace period published in the
+       * governing policy has actually elapsed.
+       *
+       * Recording that the rule was broken and then breaking it anyway is
+       * worse than not having the rule: a guest whom staff momentarily could
+       * not find loses a reservation the launch told them they had, and the
+       * ledger has the evidence that it should not have. Inside the grace
+       * period the event is refused: the promise, its reservation and the
+       * queue entry are all left exactly as they were, and the attempt is kept
+       * as an anomaly so the premature call is still visible.
+       */
       case "PromiseExpired": {
         const grace = state.policy ? state.policy.promiseGracePeriodMin : 0;
+        const nowMs = parseIso(ev.recordedAt);
         for (const promise of resolvePromises(state, p)) {
           const entry = state.entriesById.get(promise.entryId);
-          if (entry && entry.unlocatedAtMs !== null) {
-            const nowMs = parseIso(ev.recordedAt);
-            if (nowMs !== null && nowMs - entry.unlocatedAtMs < grace * 60000) {
-              note(
-                state,
-                ev.seq,
-                "expiry_inside_grace_period",
-                promise.credentialCode +
-                  " expired before the published " +
-                  String(grace) +
-                  " minute grace period elapsed",
-              );
-            }
+          const graceEndsMs =
+            entry !== undefined && entry.unlocatedAtMs !== null
+              ? entry.unlocatedAtMs + grace * 60000
+              : null;
+          if (graceEndsMs !== null && nowMs !== null && nowMs < graceEndsMs) {
+            note(
+              state,
+              ev.seq,
+              "expiry_inside_grace_period",
+              promise.credentialCode +
+                " was called expired before the published " +
+                String(grace) +
+                " minute grace period elapsed; the promise and its reservation are retained",
+            );
+            continue;
           }
           promise.status = "expired";
           releaseReservation(state, promise);

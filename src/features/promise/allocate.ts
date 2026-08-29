@@ -157,20 +157,26 @@ export function evaluate(
   }
 
   // Step 8. The contiguous frontier stops at the FIRST active party that is not
-  // firm. An override-promised party further back is an exception and must not
-  // drag the frontier past everyone it skipped.
+  // firm, AND at the first party whose promise came from an approved override.
+  //
+  // An override is a decision about ONE party. It is not evidence that the
+  // parties before it are backed, and it is not evidence about itself either:
+  // the whole point of `firm_exceptions` is that an exception is reported
+  // beside the frontier rather than inside it. Walking past an override that
+  // happens to sit adjacent to the frontier would let a single approval quietly
+  // extend "every preceding active party is physically backed" by one position
+  // -- and then omit that party from `firm_exceptions`, so nothing on any
+  // surface would say an override had been used at all.
   let contiguousFirmThrough: string | null = null;
-  let frontierIndex = -1;
-  for (let i = 0; i < parties.length; i += 1) {
-    if (!parties[i].firm) break;
-    contiguousFirmThrough = parties[i].entry.credentialCode;
-    frontierIndex = i;
+  for (const party of parties) {
+    if (!party.firm || party.isException) break;
+    contiguousFirmThrough = party.entry.credentialCode;
   }
 
-  for (let i = 0; i < parties.length; i += 1) {
-    const party = parties[i];
-    if (!party.isException || !party.firm) continue;
-    if (i > frontierIndex) firmExceptions.push(party.entry.credentialCode);
+  // Every approved exception is listed, wherever it sits. Its position relative
+  // to the frontier never suppresses it.
+  for (const party of parties) {
+    if (party.isException && party.firm) firmExceptions.push(party.entry.credentialCode);
   }
 
   const uniqueUnresolved: string[] = [];
@@ -341,8 +347,13 @@ export function allocate(
     const afterRestoration = allocatableFreeUnits(snapshot, v.variantId) - (restoredByVariant.get(v.variantId) ?? 0);
     freeByVariant.set(v.variantId, Math.max(0, afterRestoration));
   }
+  // A frozen lot backs nothing NEW, whatever every other lot did. Restoration
+  // above still draws on its raw free stock: re-backing a commitment the ledger
+  // already made is not a new promise.
   const freeByLot = new Map<string, number>();
-  for (const lot of snapshot.lots) freeByLot.set(lot.lotId, rawFreeByLot.get(lot.lotId) ?? 0);
+  for (const lot of snapshot.lots) {
+    freeByLot.set(lot.lotId, lot.frozen ? 0 : rawFreeByLot.get(lot.lotId) ?? 0);
+  }
 
   const scarceVariants = snapshot.variants.filter((v) => v.saleable > 0).length > 1;
   const allowed = policy.allowedVariants;

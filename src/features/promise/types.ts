@@ -236,6 +236,8 @@ export interface LedgerState {
   seenDeviceSubmissions: Set<string>;
 }
 
+export type BufferTierName = "fresh" | "stale" | "frozen" | "uncounted";
+
 export interface VariantSnapshot {
   variantId: string;
   expected: number;
@@ -243,6 +245,12 @@ export interface VariantSnapshot {
   inspected: number;
   /** Free saleable stock: received, inspected, not reserved, not held back. */
   saleable: number;
+  /**
+   * The subset of `saleable` sitting in lots that are individually fit to back
+   * a NEW promise. Stock in a lot whose own count is stale, uncounted or
+   * unresolved is excluded, however recently some other lot was counted.
+   */
+  allocatableSaleable: number;
   reserved: number;
   withdrawn: number;
   /** Units owed to live promises drawing on this variant. */
@@ -250,7 +258,10 @@ export interface VariantSnapshot {
   /** How far promises exceed physically reserved stock. Feeds the buffer. */
   unresolvedNegativeDelta: number;
   buffer: number;
-  bufferTier: "fresh" | "stale" | "frozen" | "uncounted";
+  /** The WORST tier across this variant's lots, never the best. */
+  bufferTier: BufferTierName;
+  /** Age of the OLDEST count across this variant's lots. Governs the tier. */
+  oldestCountAgeSec: number | null;
 }
 
 export interface LotSnapshot {
@@ -260,6 +271,12 @@ export interface LotSnapshot {
   promisedUnits: number;
   unmatchedPromisedUnits: number;
   impaired: boolean;
+  /** This lot's OWN count age. Never another lot's. */
+  countAgeSec: number | null;
+  bufferTier: BufferTierName;
+  /** True when this lot may not back a new promise, whatever other lots did. */
+  frozen: boolean;
+  frozenReasons: string[];
 }
 
 export interface InventorySnapshot {
@@ -269,7 +286,10 @@ export interface InventorySnapshot {
   receivedTotal: number;
   lots: LotSnapshot[];
   variants: VariantSnapshot[];
+  /** Age of the NEWEST count anywhere. Evidence only: it governs nothing. */
   countAgeSec: number | null;
+  /** Age of the OLDEST count across lots. This is what the buffer answers to. */
+  oldestCountAgeSec: number | null;
   uncertain: boolean;
   uncertaintyReasons: string[];
   safetyBufferTotal: number;

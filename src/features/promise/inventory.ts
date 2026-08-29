@@ -8,7 +8,15 @@
  * shipping manifest, not a claim about a shelf.
  */
 import { parseIso } from "./payloads";
-import { emptyInventoryCounts, type InventorySnapshot, type LedgerState, type LotSnapshot, type VariantSnapshot } from "./types";
+import {
+  emptyInventoryCounts,
+  type BufferTierName,
+  type InventorySnapshot,
+  type LedgerState,
+  type Lot,
+  type LotSnapshot,
+  type VariantSnapshot,
+} from "./types";
 
 /** Launch-policy defaults with ESTIMATE provenance, NOT universal safety facts. */
 export const BUFFER_POLICY = {
@@ -20,7 +28,19 @@ export const BUFFER_POLICY = {
   staleFraction: 0.07,
 } as const;
 
-export type BufferTier = "fresh" | "stale" | "frozen" | "uncounted";
+export type BufferTier = BufferTierName;
+
+/** Worst first. A variant answers to the OLDEST count among its lots. */
+const TIER_SEVERITY: Readonly<Record<BufferTier, number>> = {
+  fresh: 0,
+  stale: 1,
+  frozen: 2,
+  uncounted: 3,
+};
+
+export function worseTier(a: BufferTier, b: BufferTier): BufferTier {
+  return TIER_SEVERITY[b] > TIER_SEVERITY[a] ? b : a;
+}
 
 export function bufferTier(countAgeSec: number | null): BufferTier {
   if (countAgeSec === null) return "uncounted";
@@ -48,13 +68,23 @@ export function safetyBufferFor(
   return Math.max(BUFFER_POLICY.staleFloor, Math.ceil(BUFFER_POLICY.staleFraction * saleable), unresolvedNegativeDelta);
 }
 
+/**
+ * PER LOT, NEVER GLOBALLY.
+ *
+ * The count age that governs a lot is the age of the count of THAT LOT. Taking
+ * the newest count anywhere on the launch and applying it to everything means
+ * that counting one SKU at 17:04 makes a SKU last counted at 13:30 look fresh,
+ * shrinks its buffer from the 15-60 minute band to the under-15 band, lifts the
+ * over-60-minute freeze, and lets the ledger issue firm promises against stock
+ * nobody has looked at for three and a half hours.
+ */
+function lotCountAgeSec(lot: Lot, nowMs: number | null): number | null {
+  if (nowMs === null || lot.lastCountAtMs === null) return null;
+  return Math.max(0, Math.round((nowMs - lot.lastCountAtMs) / 1000));
+}
+
 export function computeInventorySnapshot(state: LedgerState, nowIso: string): InventorySnapshot {
   const nowMs = parseIso(nowIso);
-  const countAgeSec =
-    nowMs !== null && state.lastInventoryCountAtMs !== null
-      ? Math.max(0, Math.round((nowMs - state.lastInventoryCountAtMs) / 1000))
-      : null;
-  const tier = bufferTier(countAgeSec);
 
   const promisedByLot = new Map<string, number>();
   const promisedByVariant = new Map<string, number>();
@@ -69,6 +99,9 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
   const variantAgg = new Map<string, VariantSnapshot>();
   const uncertaintyReasons: string[] = [];
 
+  let newestCountAgeSec: number | null = null;
+  let oldestCountAgeSec: number | null = null;
+
   const lotIds = Array.from(state.lots.keys()).sort();
   for (const lotId of lotIds) {
     const lot = state.lots.get(lotId);
@@ -76,8 +109,27 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
     for (const key of Object.keys(lot.counts) as (keyof typeof lot.counts)[]) {
       byState[key] += lot.counts[key];
     }
+
+    const ageSec = lotCountAgeSec(lot, nowMs);
+    if (ageSec !== null) {
+      newestCountAgeSec = newestCountAgeSec === null ? ageSec : Math.min(newestCountAgeSec, ageSec);
+      oldestCountAgeSec = oldestCountAgeSec === null ? ageSec : Math.max(oldestCountAgeSec, ageSec);
+    }
+    const tier = bufferTier(ageSec);
+
     const promised = promisedByLot.get(lotId) ?? 0;
     const unmatched = Math.max(0, promised - lot.counts.reserved);
+
+    // A lot is frozen on its OWN evidence. Every one of these reasons is a
+    // launch-level freeze in the spec too, but recording it per lot is what
+    // keeps a fresh count on lot B from speaking for lot A.
+    const frozenReasons: string[] = [];
+    if (tier === "uncounted") frozenReasons.push("no_physical_count_recorded:" + lotId);
+    if (tier === "frozen") frozenReasons.push("physical_count_older_than_60_min:" + lotId);
+    if (unmatched > 0) frozenReasons.push("reserved_inventory_unmatched:" + lotId);
+    if (lot.conflictingDeviceTransitions) frozenReasons.push("conflicting_device_transitions:" + lotId);
+    if (lot.physicalDiscrepancy) frozenReasons.push("unresolved_physical_discrepancy:" + lotId);
+
     lots.push({
       lotId,
       variantId: lot.variantId,
@@ -85,16 +137,12 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
       promisedUnits: promised,
       unmatchedPromisedUnits: unmatched,
       impaired: unmatched > 0,
+      countAgeSec: ageSec,
+      bufferTier: tier,
+      frozen: frozenReasons.length > 0,
+      frozenReasons,
     });
-    if (unmatched > 0) {
-      uncertaintyReasons.push("reserved_inventory_unmatched:" + lotId);
-    }
-    if (lot.conflictingDeviceTransitions) {
-      uncertaintyReasons.push("conflicting_device_transitions:" + lotId);
-    }
-    if (lot.physicalDiscrepancy) {
-      uncertaintyReasons.push("unresolved_physical_discrepancy:" + lotId);
-    }
+    for (const reason of frozenReasons) uncertaintyReasons.push(reason);
 
     const existing = variantAgg.get(lot.variantId);
     const target: VariantSnapshot =
@@ -105,18 +153,26 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
         received: 0,
         inspected: 0,
         saleable: 0,
+        allocatableSaleable: 0,
         reserved: 0,
         withdrawn: 0,
         promisedUnits: promisedByVariant.get(lot.variantId) ?? 0,
         unresolvedNegativeDelta: 0,
         buffer: 0,
-        bufferTier: tier,
+        bufferTier: "fresh",
+        oldestCountAgeSec: null,
       };
     target.received += lot.counts.received;
     target.inspected += lot.counts.inspected;
     target.saleable += lot.counts.saleable;
+    if (frozenReasons.length === 0) target.allocatableSaleable += lot.counts.saleable;
     target.reserved += lot.counts.reserved;
     target.withdrawn += lot.counts.withdrawn;
+    target.bufferTier = existing === undefined ? tier : worseTier(target.bufferTier, tier);
+    if (ageSec !== null) {
+      target.oldestCountAgeSec =
+        target.oldestCountAgeSec === null ? ageSec : Math.max(target.oldestCountAgeSec, ageSec);
+    }
     variantAgg.set(lot.variantId, target);
   }
 
@@ -138,14 +194,15 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
   let safetyBufferTotal = 0;
   for (const v of variants) {
     v.unresolvedNegativeDelta = Math.max(0, v.promisedUnits - v.reserved);
-    v.buffer = safetyBufferFor(v.saleable, v.unresolvedNegativeDelta, tier);
-    v.bufferTier = tier;
+    // The buffer is sized against ALL of the variant's free stock, at the tier
+    // of its oldest count. Sizing it at the freshest count would be the same
+    // lie one level up.
+    v.buffer = safetyBufferFor(v.saleable, v.unresolvedNegativeDelta, v.bufferTier);
     bufferByVariant[v.variantId] = v.buffer;
     safetyBufferTotal += v.buffer;
   }
 
-  if (tier === "uncounted") uncertaintyReasons.push("no_physical_count_recorded");
-  if (tier === "frozen") uncertaintyReasons.push("physical_count_older_than_60_min");
+  if (state.lots.size === 0) uncertaintyReasons.push("no_physical_count_recorded");
   for (const device of Array.from(state.offlineOutboxOpen).sort()) {
     uncertaintyReasons.push("unresolved_offline_outbox:" + device);
   }
@@ -162,7 +219,8 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
     receivedTotal,
     lots,
     variants,
-    countAgeSec,
+    countAgeSec: newestCountAgeSec,
+    oldestCountAgeSec,
     uncertain: deduped.length > 0,
     uncertaintyReasons: deduped,
     safetyBufferTotal,
@@ -170,10 +228,16 @@ export function computeInventorySnapshot(state: LedgerState, nowIso: string): In
   };
 }
 
-/** Free saleable stock backing NEW commitments, after the buffer. */
+/**
+ * Free saleable stock backing NEW commitments, after the buffer.
+ *
+ * Only stock in lots that are individually fit to back a promise counts. The
+ * buffer is still sized against the variant's whole free pool, so a frozen lot
+ * cannot shrink the cushion protecting the rest.
+ */
 export function allocatableFreeUnits(snapshot: InventorySnapshot, variantId: string): number {
   for (const v of snapshot.variants) {
-    if (v.variantId === variantId) return Math.max(0, v.saleable - v.buffer);
+    if (v.variantId === variantId) return Math.max(0, v.allocatableSaleable - v.buffer);
   }
   return 0;
 }

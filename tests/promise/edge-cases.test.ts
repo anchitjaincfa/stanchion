@@ -292,32 +292,89 @@ describe("unlocated is not departed", () => {
 });
 
 describe("expiry, the published grace period, and a guest who comes back", () => {
-  const s = withCredentials(10, 1, 3);
-  promise(s, 1);
-  promise(s, 2);
-  promise(s, 3);
-  s.add("PartyUnlocated", { credentialCode: "CR-0002" }, {}, "2026-08-29T15:00:00.000Z");
-  s.add("PromiseExpired", { credentialCode: "CR-0002", reason: "not found at call" }, {}, "2026-08-29T15:05:00.000Z");
-  s.add("CredentialStateChanged", { credentialCode: "CR-0002", to: "present" }, {}, "2026-08-29T15:10:00.000Z");
-  const computed = inspectLedger(input(s.events, "2026-08-29T15:12:00.000Z"));
+  /**
+   * The policy publishes a 20-minute grace period. A `PromiseExpired` recorded
+   * five minutes after the party was reported unlocated is inside it, and the
+   * ledger refuses to act on it: the promise, the reservation and the queue
+   * position all stand, and the premature call is kept as evidence.
+   */
+  const inside = withCredentials(10, 1, 3);
+  promise(inside, 1);
+  promise(inside, 2);
+  promise(inside, 3);
+  inside.add("PartyUnlocated", { credentialCode: "CR-0002" }, {}, "2026-08-29T15:00:00.000Z");
+  inside.add("PromiseExpired", { credentialCode: "CR-0002", reason: "not found at call" }, {}, "2026-08-29T15:05:00.000Z");
+  const insideComputed = inspectLedger(input(inside.events, "2026-08-29T15:12:00.000Z"));
 
   it("records an expiry that landed inside the published grace period", () => {
-    const anomaly = computed.state.anomalies.find((a) => a.kind === "expiry_inside_grace_period");
+    const anomaly = insideComputed.state.anomalies.find((a) => a.kind === "expiry_inside_grace_period");
     expect(anomaly).toBeDefined();
   });
 
+  it("does not expire the promise before the published grace period has elapsed", () => {
+    const p2 = insideComputed.state.promises.find((x) => x.credentialCode === "CR-0002");
+    expect(p2 ? p2.status : "").toBe("firm");
+    const entry = insideComputed.state.entriesByCode.get("CR-0002");
+    // Unlocated, which is an ACTIVE state. Not expired, not departed.
+    expect(entry ? entry.state : "").toBe("unlocated");
+    expect(insideComputed.evaluation.parties.map((x) => x.entry.credentialCode)).toEqual([
+      "CR-0001",
+      "CR-0002",
+      "CR-0003",
+    ]);
+    expect(insideComputed.projection.contiguousFirmThrough).toBe("CR-0003");
+  });
+
+  it("does not release the reservation of a guest still inside their grace period", () => {
+    expect(insideComputed.diagnostics.inventory.byState.reserved).toBe(3);
+    expect(insideComputed.diagnostics.inventory.byState.saleable).toBe(7);
+  });
+
+  it("hands the reservation straight back when the guest reappears in time", () => {
+    const back = inside.add(
+      "CredentialStateChanged",
+      { credentialCode: "CR-0002", to: "present" },
+      {},
+      "2026-08-29T15:10:00.000Z",
+    );
+    const c = inspectLedger(input(back.events, "2026-08-29T15:12:00.000Z"));
+    const entry = c.state.entriesByCode.get("CR-0002");
+    expect(entry ? entry.state : "").toBe("present");
+    // Nothing to restore, because nothing was taken away.
+    expect(entry ? entry.reentryPending : true).toBe(false);
+    expect(c.projection.atRiskCount).toBe(0);
+    expect(c.diagnostics.inventory.byState.reserved).toBe(3);
+  });
+
+  /** Once the published 20 minutes have actually elapsed, expiry stands. */
+  const after = withCredentials(10, 1, 3);
+  promise(after, 1);
+  promise(after, 2);
+  promise(after, 3);
+  after.add("PartyUnlocated", { credentialCode: "CR-0002" }, {}, "2026-08-29T15:00:00.000Z");
+  after.add("PromiseExpired", { credentialCode: "CR-0002", reason: "not found at call" }, {}, "2026-08-29T15:25:00.000Z");
+  after.add("CredentialStateChanged", { credentialCode: "CR-0002", to: "present" }, {}, "2026-08-29T15:30:00.000Z");
+  const afterComputed = inspectLedger(input(after.events, "2026-08-29T15:32:00.000Z"));
+
+  it("expires once the published grace period has genuinely elapsed", () => {
+    const p2 = afterComputed.state.promises.find((x) => x.credentialCode === "CR-0002");
+    expect(p2 ? p2.status : "").toBe("expired");
+    const anomaly = afterComputed.state.anomalies.find((a) => a.kind === "expiry_inside_grace_period");
+    expect(anomaly).toBeUndefined();
+  });
+
   it("does not silently restore the old position or the old reservation", () => {
-    const entry = computed.state.entriesByCode.get("CR-0002");
+    const entry = afterComputed.state.entriesByCode.get("CR-0002");
     expect(entry ? entry.state : "").toBe("expired");
     expect(entry ? entry.reentryPending : false).toBe(true);
-    expect(computed.evaluation.parties.map((p) => p.entry.credentialCode)).toEqual(["CR-0001", "CR-0003"]);
-    const anomaly = computed.state.anomalies.find((a) => a.kind === "reentry_after_expiry");
+    expect(afterComputed.evaluation.parties.map((x) => x.entry.credentialCode)).toEqual(["CR-0001", "CR-0003"]);
+    const anomaly = afterComputed.state.anomalies.find((a) => a.kind === "reentry_after_expiry");
     expect(anomaly).toBeDefined();
   });
 
   it("returns the released unit to free stock", () => {
-    expect(computed.diagnostics.inventory.byState.reserved).toBe(2);
-    expect(computed.diagnostics.inventory.byState.saleable).toBe(8);
+    expect(afterComputed.diagnostics.inventory.byState.reserved).toBe(2);
+    expect(afterComputed.diagnostics.inventory.byState.saleable).toBe(8);
   });
 });
 

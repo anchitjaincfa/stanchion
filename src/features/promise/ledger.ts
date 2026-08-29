@@ -89,11 +89,12 @@ function compute(input: LedgerInput): Computed {
       ? absent("insufficient_data", "no inventory lots recorded")
       : derived(
           snapshot.safetyBufferTotal,
-          "sum over variants of max(floor, ceil(fraction * saleable), unresolved_negative_delta); tier=" +
+          "sum over variants of max(floor, ceil(fraction * saleable), unresolved_negative_delta); " +
+            "each variant is tiered by its OWN oldest lot count, never by the newest count elsewhere; tier=" +
             (snapshot.variants.length > 0 ? snapshot.variants[0].bufferTier : "unknown"),
           bufferSeqs,
           {
-            observationAgeSec: snapshot.countAgeSec === null ? undefined : snapshot.countAgeSec,
+            observationAgeSec: snapshot.oldestCountAgeSec === null ? undefined : snapshot.oldestCountAgeSec,
             caveat:
               "Launch-policy default percentages and age thresholds, ESTIMATE provenance. Not a universal safety fact. Applies to free stock backing NEW commitments only.",
           },

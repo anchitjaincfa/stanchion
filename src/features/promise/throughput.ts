@@ -67,12 +67,27 @@ function stationThroughput(
   config: ThroughputStationConfig,
   buckets: readonly ObservedBucket[],
 ): StationThroughput {
+  // "The LAST six valid buckets" means the last six the ledger RECORDED, not
+  // the six whose device clocks read latest.
+  //
+  // A counter device that was offline submits buckets whose `bucketEndAt`
+  // precedes observations already recorded. Sorting the window on that field
+  // inserts the late arrival into the middle of the window, or drops it off the
+  // front, and either way the p20 that backs the firm frontier is computed over
+  // a set of observations that was never the state of the launch at any instant
+  // -- the ordering failure this whole system exists to avoid. Selection is by
+  // `seq`; observation time is kept for age and evidence only.
   const mine = buckets
     .filter((b) => b.stationId === config.id && b.valid)
-    .sort((a, b) => (a.endMs === b.endMs ? a.seq - b.seq : a.endMs - b.endMs));
+    .sort((a, b) => a.seq - b.seq);
   const window = mine.slice(Math.max(0, mine.length - BUCKET_WINDOW_COUNT));
   const rates = window.map((b) => b.ratePerMin).sort((a, b) => a - b);
-  const latest = window.length > 0 ? window[window.length - 1].endMs : null;
+  // Age is answered by the most recent OBSERVATION in the window, which is not
+  // necessarily the last one recorded.
+  let latest: number | null = null;
+  for (const b of window) {
+    if (latest === null || b.endMs > latest) latest = b.endMs;
+  }
   const seqs = window.map((b) => b.seq);
 
   if (window.length < MINIMUM_VALID_BUCKETS) {
