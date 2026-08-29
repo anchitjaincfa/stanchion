@@ -116,6 +116,7 @@ type EventRow = {
 type ProjectionRow = {
   through_seq: unknown;
   state: unknown;
+  updated_at: unknown;
 };
 
 export function toInt(value: unknown): number {
@@ -295,6 +296,9 @@ export async function loadEventRange(
 export interface StoredProjection {
   readonly throughSeq: number;
   readonly state: unknown;
+  /** When this row was written. CONFIRMED #10: staleness is judged from this,
+   *  not from the moment it happens to be read. */
+  readonly updatedAt: string;
 }
 
 export async function readCurrentProjection(
@@ -304,13 +308,17 @@ export async function readCurrentProjection(
 ): Promise<StoredProjection | null> {
   const sql = await getSql();
   const rows = await sql<ProjectionRow[]>`
-    select through_seq, state
+    select through_seq, state, updated_at
       from stanchion.launch_projection_current
      where tenant_id = ${tenantId} and launch_id = ${launchId}
        and audience_class = ${audience} and projector_version = ${PROJECTOR_VERSION}
   `;
   if (rows.length === 0) return null;
-  return { throughSeq: toInt(rows[0].through_seq), state: unwrapJson(rows[0].state) };
+  return {
+    throughSeq: toInt(rows[0].through_seq),
+    state: unwrapJson(rows[0].state),
+    updatedAt: toIso(rows[0].updated_at),
+  };
 }
 
 async function readIdempotency(
